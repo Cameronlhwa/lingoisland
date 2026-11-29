@@ -21,6 +21,6 @@ export function isUpdatedPronunciationTarget(text:string):boolean {
  return (["heritage","work","school","travel","everyday","other"] as const).some(goal=>
  ([1,2,3,4,5,6] as CourseTier[]).some(tier=>[0,1].some(variant=>(["control","test"] as const).some(firstLevel=>{
   const lesson=makeBudgetCourse(tier,goal,variant,{goal:{primary:goal},interests:{keys:[]},firstLevelVariant:firstLevel} as unknown as OnboardingAnswers);
-  return [...lesson.targets,...lesson.chat.choices,...(lesson.curriculum?.followUp?.choices??[])].some(p=>clean(p.hanzi)===clean(text));
+  return [...lesson.targets,...lesson.chat.choices,...(lesson.curriculum?.followUp?.choices??[]),...(lesson.curriculum?.practices.flatMap(p=>p.kind==="writing"&&p.warmup?[p.warmup.sentence,...(p.warmup.alternatives?.map(a=>a.sentence)??[])]:[])??[])].some(p=>clean(p.hanzi)===clean(text));
  }))));
 }

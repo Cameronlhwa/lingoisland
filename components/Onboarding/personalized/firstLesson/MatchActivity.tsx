@@ -1,12 +1,13 @@
 "use client";
-import { playTextToSpeech } from "@/lib/utils/tts";
+import { celebrateCorrectAnswer } from "./CorrectCelebration";
+import { playOnboardingTextToSpeech } from "@/lib/utils/tts";
 
 import { useMemo, useState } from "react";
 import type { MatchPair } from "@/lib/onboarding/personalized/firstLesson/types";
 import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, SKY_PALE } from "../ui";
 
 function speak(hanzi: string) {
-  void playTextToSpeech(hanzi, 0.85).catch(() => {});
+  void playOnboardingTextToSpeech(hanzi, 0.85).catch(() => {});
 }
 
 export function MatchActivity({
@@ -24,11 +25,12 @@ export function MatchActivity({
 
   const place = (visualId: string, tileId: string) => {
     const pair = pairs.find((item) => item.id === visualId);
-    if (!pair) return;
+    if (!pair || matches[visualId]) return;
     if (pair.id !== tileId) {
       setSelectedTile(null);
       return;
     }
+    if(Object.keys(matches).length+1===pairs.length)celebrateCorrectAnswer();
     setMatches((prev) => ({ ...prev, [visualId]: tileId }));
     setBounceId(visualId);
     setSelectedTile(null);

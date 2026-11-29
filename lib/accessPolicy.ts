@@ -2,7 +2,7 @@
 export type RequiredProduct = "core" | "hsk" | "either";
 // Exact paths only: adding a general onboarding/HSK prefix would expose full lessons.
 export const PRE_PURCHASE_ONBOARDING_APIS = [
-  "/api/onboarding/progress", "/api/onboarding/abandon", "/api/onboarding/save-email", "/api/onboarding/insight",
+  "/api/onboarding/tts", "/api/onboarding/progress", "/api/onboarding/abandon", "/api/onboarding/save-email", "/api/onboarding/insight",
   "/api/onboarding/pronunciation", "/api/onboarding/first-lesson", "/api/onboarding/writing",
   "/api/hsk/placement-checklist", "/api/hsk/onboarding-answers", "/api/hsk/curriculum/generate",
 ] as const;

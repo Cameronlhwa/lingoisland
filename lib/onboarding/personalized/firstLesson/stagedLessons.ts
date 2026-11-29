@@ -85,7 +85,7 @@ export function stagedBudgetLesson(tier: 3 | 4 | 5 | 6, goal: GoalKey, variant =
  } else if (tier === 4 || tier === 5) {
   const t = (tier === 4 ? OPTIONS : ADDITIONS)[goal], options = variant ? [...t.options].reverse() : t.options;
   const [A, B] = options.map(p => w(...p)), [Q, R] = t.qualities.map(p => w(...p)), V = t.verb[0];
-  topic = [A, B, Q, R];
+  topic = tier===5 && goal==="heritage" ? [A, B, w(...t.verb), Q, R] : [A, B, Q, R];
   if (tier === 4) {
    grammar = [w("还是", "or, asking someone to choose"), w("或者", "or, offering alternatives"), w("比", "than, in a comparison"), w("更", "more")];
    const question = w(`你想${V}${A.hanzi}还是${B.hanzi}？`, `Would you like to ${t.verb[1]} ${A.meaning} or ${B.meaning}?`);
@@ -94,6 +94,10 @@ export function stagedBudgetLesson(tier: 3 | 4 | 5 | 6, goal: GoalKey, variant =
    firstBuild = build(question, ["你想", V, A.hanzi, "还是", B.hanzi]);
    secondBuild = build(compare, ["我觉得", A.hanzi, "比", B.hanzi, "更", Q.hanzi, B.hanzi, "比", A.hanzi, "更", R.hanzi]);
    tasks = [{ kind: "build", build: firstBuild }, writing(`Compare both options: you find ${A.meaning} ${comparative(Q.meaning)} than ${B.meaning}, but ${B.meaning} ${comparative(R.meaning)} than ${A.meaning}.`, compare, ["比", "更", A.hanzi, B.hanzi, Q.hanzi, R.hanzi], "Put A before 比, B after 比, and 更 before the quality.", { prefix: "我觉得", suffix: "。" })];
+   const comparisonTask = tasks[1] as WritingPractice;
+   comparisonTask.task = {title:"Compare the two options", question:w(`你觉得${A.hanzi}还是${B.hanzi}更${Q.hanzi}？`, `Which do you think is ${comparative(Q.meaning)}: ${A.meaning} or ${B.meaning}?`), instruction:"Reply using 比 and 更. Share your own opinion.", pattern:"A + 比 + B + 更 + quality"};
+   comparisonTask.prompt = `Reply to Huahua about ${A.meaning} and ${B.meaning}. Compare the options using 比 and 更. Either preference and either direction of comparison are valid. The suggested qualities are optional; other natural, relevant qualities are welcome.`;
+   comparisonTask.required = ["比","更"];
    cards = [card("choice-or", "Ask for a choice or offer options", "还是 asks the listener to choose. 或者 gives alternatives in a statement.", "Choice question → 还是 · Offer alternatives → 或者", [w("你想喝茶还是水？", "Would you like tea or water?"), w("我们可以喝茶或者水。", "We can drink tea or water.")], ["还是", "或者"], tasks[0], true),
     card("more-comparison", "Explain which option you prefer", "比 names what you compare with. 更 goes before a quality to mean more.", "A + 比 + B + 更 + quality", [w("我觉得这个比那个更好。", "I think this one is better than that one."), w("我觉得那个比这个更好。", "I think that one is better than this one.")], ["比", "更"], tasks[1])];
    outcome = "Choose and compare with Huahua"; situation = `Offer two options and compare their different advantages. For this practice, you prefer ${A.meaning}, which you find ${comparative(Q.meaning)}; ${B.meaning} is ${comparative(R.meaning)}. These are the example speaker’s opinions.`;
@@ -110,6 +114,32 @@ export function stagedBudgetLesson(tier: 3 | 4 | 5 | 6, goal: GoalKey, variant =
    secondBuild = build(detail, ["我觉得", B.hanzi, "很", Q.hanzi, "而且", "很", R.hanzi]);
    tasks = [writing(`Combine the two facts: we ${t.verb[1]} ${A.meaning}, and we also ${t.verb[1]} ${B.meaning}. Use 除了…以外，还….`, addition, ["除了", "以外", "还", A.hanzi, B.hanzi], "Keep both facts: 除了 + first item + 以外，subject + 还 + second action."),
     writing(`Describe ${B.meaning} as ${Q.meaning}, then add that it is ${R.meaning} using 而且.`, detail, ["而且", B.hanzi, Q.hanzi, R.hanzi], "Make a statement, then use 而且 to add a related detail.")];
+   (tasks[0] as WritingPractice).warmup = {
+    sentence: goal==="heritage" ? w(`除了生日以外，我们还庆祝${B.hanzi}。`, `Besides birthdays, we also celebrate ${B.meaning}.`) : addition,
+    fragments:["",goal==="heritage"?"生日":A.hanzi,"，我们",`${V}${B.hanzi}。`],answers:grammar.slice(0,3)
+   };
+   for (let i=0;i<tasks.length;i++) {
+    const task=tasks[i] as WritingPractice;
+    task.task={title:i===0?"Share another activity":"Add a related detail",question:i===0?w(`除了${A.hanzi}以外，你们还${V}什么？`, `Besides ${A.meaning}, what else do you ${t.verb[1]}?`):w(`你觉得${B.hanzi}怎么样？`, `What do you think of ${B.meaning}?`),instruction:i===0?"Reply using 除了…以外，还…. Give your own answer.":"Reply using 而且 to add another detail.",pattern:i===0?"除了 + A + 以外，subject + 还 + action + B":"First detail + 而且 + another detail"};
+    task.prompt=i===0?`Answer what else you ${t.verb[1]} besides ${A.meaning}, using 除了…以外，还…. The suggested second item is optional; any relevant additional item is welcome.`:`Give two related details about ${B.meaning} using 而且. Any natural relevant qualities or opinions are welcome; the suggested qualities are optional.`;
+    task.required=i===0?["除了","以外","还"]:["而且"];
+   }
+   const combine = tasks[0] as WritingPractice;
+   const facts = [w(`我们${V}${A.hanzi}。`, `We ${t.verb[1]} ${A.meaning}.`),w(`我们也${V}${B.hanzi}。`, `We also ${t.verb[1]} ${B.meaning}.`)];
+   combine.task!.combineFacts = facts;
+   combine.task!.instruction = "Combine these two ideas into one sentence using 除了……以外，还…….";
+   combine.prompt = `Combine these two facts using 除了…以外，还…: ${facts.map(fact=>fact.hanzi).join(" ")} Keep both facts. Either item may come first.`;
+   combine.rubric = `${combine.prompt} Accept either order of the two items, traditional characters, and natural wording variations. Do not accept a reply that omits either fact.`;
+   combine.required = ["除了","以外","还",A.hanzi,B.hanzi];
+   combine.dragAlternatives = [w(`除了${B.hanzi}以外，我们还${V}${A.hanzi}。`, `Besides ${B.meaning}, we also ${t.verb[1]} ${A.meaning}.`)];
+   const combineDetails = tasks[1] as WritingPractice;
+   const detailFacts = [w(`我觉得${B.hanzi}很${Q.hanzi}。`, `I think ${B.meaning} is ${Q.meaning}.`),w(`我觉得${B.hanzi}很${R.hanzi}。`, `I think ${B.meaning} is ${R.meaning}.`)];
+   combineDetails.task!.combineFacts = detailFacts;
+   combineDetails.task!.instruction = "Combine these two ideas into one sentence using 而且.";
+   combineDetails.prompt = `Combine these two facts using 而且: ${detailFacts.map(fact=>fact.hanzi).join(" ")} Keep both descriptions. Either description may come first.`;
+   combineDetails.rubric = `${combineDetails.prompt} Accept either order of the descriptions, traditional characters, and natural wording variations. Do not accept a reply that omits either description.`;
+   combineDetails.required = ["而且",B.hanzi,Q.hanzi,R.hanzi];
+   combineDetails.dragAlternatives = [w(`我觉得${B.hanzi}很${R.hanzi}，而且很${Q.hanzi}。`, `I think ${B.meaning} is ${R.meaning} and also ${Q.meaning}.`)];
    cards = [card("besides-frame", "Add another thing you do", "除了…以外 sets up the first item. 还 adds another. Both are included.", "除了 + A + 以外，subject + 还 + B", [w("除了茶以外，我还喜欢水。", "Besides tea, I also like water."), w("除了看书以外，我还喜欢写字。", "Besides reading, I also like writing.")], ["除了", "以外", "还"], tasks[0]),
     card("add-detail", "Add a related detail", "而且 connects a statement to an additional related detail. It can strengthen your reason.", "First detail + 而且 + another detail", [w("我喜欢做饭，而且做得不错。", "I like cooking, and I'm pretty good at it."), w("这个很好，而且不贵。", "This is good, and it is not expensive.")], ["而且"], tasks[1])];
    outcome = "Share more with Huahua"; situation = `Tell Huahua about both ${A.meaning} and ${B.meaning}. Then describe ${B.meaning} as ${Q.meaning} and ${R.meaning}. You can speak for the example character.`;
@@ -134,6 +164,8 @@ export function stagedBudgetLesson(tier: 3 | 4 | 5 | 6, goal: GoalKey, variant =
    task.task = {
    title: i === 0 ? "What do you think?" : "Explain two sides in Mandarin",
    context: t.issue[1],
+   question: i === 0 ? w(...t.issue) : w(`${t.issue[0]}你能说说两个方面吗？`, `${t.issue[1]} Can you explain two aspects?`),
+   instruction: i === 0 ? "Reply using 在我看来. Either view is welcome." : "Reply using 一方面…另一方面…. Give two related points.",
    ideas: i === 0 ? ["Say whether you agree or disagree. Either view is welcome."] : [t.benefit[1], t.cost[1]],
    pattern: i === 0 ? "在我看来，…" : "一方面，…；另一方面，…",
   };
@@ -146,23 +178,68 @@ export function stagedBudgetLesson(tier: 3 | 4 | 5 | 6, goal: GoalKey, variant =
   followUp = turn(next, balanced, w(`一方面，${t.benefit[0]}。`, `On one hand, ${t.benefit[1]}.`), w("谢谢，你把两个方面都说清楚了。", "Thanks. You explained both aspects clearly."), "Develop the view with both 一方面 and 另一方面.", situation);
   completionLine = "You explained a balanced view in Mandarin.";
  }
+ // Every upper-level written reply starts with a supported sentence and recorded practice.
+ if (tier === 5 || tier === 6) {
+  for (const task of tasks) {
+   if (task.kind !== "writing" || task.warmup) continue;
+   const sentence = task.sample;
+   const candidates = [...grammar.filter(word => task.required.includes(word.hanzi)), ...(tier === 5 && task.required.includes("而且") ? topic.slice(-2) : topic)]
+    .filter(word => sentence.hanzi.includes(word.hanzi))
+    .slice(0, 3)
+    .sort((a, b) => sentence.hanzi.indexOf(a.hanzi) - sentence.hanzi.indexOf(b.hanzi));
+   const fragments: string[] = [];
+   let cursor = 0;
+   for (const word of candidates) {
+    const index = sentence.hanzi.indexOf(word.hanzi, cursor);
+    fragments.push(sentence.hanzi.slice(cursor, index));
+    cursor = index + word.hanzi.length;
+   }
+   fragments.push(sentence.hanzi.slice(cursor));
+   task.warmup = {sentence, fragments, answers:candidates};
+   // Coordinated nouns and two descriptive qualities are interchangeable; grammar is not.
+   const interchangeable = tier === 5 ? topic.slice(-2) : goal === "heritage" && task.required.includes("在我看来") ? topic.slice(0,2) : [];
+   const positions = interchangeable.map(word => candidates.findIndex(answer => answer.hanzi === word.hanzi));
+   if (positions.length === 2 && positions.every(index => index >= 0)) {
+    const order = candidates.map((_, index) => index);
+    [order[positions[0]], order[positions[1]]] = [order[positions[1]], order[positions[0]]];
+    const hanzi = fragments.map((fragment,index) => fragment + (candidates[order[index]]?.hanzi ?? "")).join("");
+    const meaning = tier === 5
+     ? sentence.meaning.replace(interchangeable[0].meaning,"__QUALITY__").replace(interchangeable[1].meaning,interchangeable[0].meaning).replace("__QUALITY__",interchangeable[1].meaning)
+     : "In my view, customs and traditions can change.";
+    task.warmup.alternatives = [{order, sentence:w(hanzi,meaning)}];
+   }
+
+  }
+ }
+ tasks.forEach((task,index)=>{if(task.kind==="writing")task.dragBuild=index===0?firstBuild:secondBuild;});
+ const topicSplit = tier===5 && goal==="heritage" ? 3 : 2;
+ const topicBlocks = [topic.slice(0,topicSplit),topic.slice(topicSplit)];
  const words = [...grammar, ...topic];
+
  for (let i = 0; i < tasks.length; i++) {
   const task = tasks[i];
   if (task.kind !== "writing") continue;
   task.task ??= {title: tier === 4 ? "Compare the two options" : i === 0 ? "Combine two facts in Mandarin" : "Add a detail in Mandarin",
    context: task.prompt,
    pattern: tier === 4 ? "A + 比 + B + 更 + quality" : i === 0 ? "除了 + A + 以外，subject + 还 + action + B" : "First detail + 而且 + another detail"};
-  task.task.words = task.required.map(hanzi => ({hanzi, meaning: words.find(word => word.hanzi === hanzi)?.meaning ?? ""}));
+  task.task.context = task.task.question?.meaning ?? task.task.context;
+  const suggested = [...(i===0?grammar.slice(0,tier===4?2:tier===5?3:1):grammar.slice(tier===4?2:tier===5?3:1)),...topicBlocks[i]];
+  // Comparisons can draw on both options and both qualities taught across the two blocks.
+  task.task.words = Array.from(new Map([...(tier===4 ? [...grammar.slice(2),...topic] : suggested),...topic.filter(word=>task.required.includes(word.hanzi))].map(word=>[word.hanzi,word])).values()).map(word=>({hanzi:word.hanzi,meaning:word.hanzi==="比"?"than":word.meaning}));
+  if(tier===6) {
+   task.required=i===0?["在我看来"]:["一方面","另一方面"];
+   task.prompt=`Answer this question: ${task.task.question!.meaning} ${task.task.instruction} Suggested topic words and example ideas are optional. Accept different relevant opinions and points.`;
+  }
+  task.rubric=`${task.prompt} Use the required grammar naturally. Judge relevance and Mandarin expression, not agreement with the example. Accept natural variations, traditional characters, punctuation differences, and synonyms for optional suggested vocabulary. Do not require incidental wording from the example.`;
  }
 
  const lesson: AuthoredLesson = {
-  id: `conversation-v3-${tier}-${goal}-${variant}`, route: goal === "travel" ? "travel" : goal === "work" || goal === "school" ? "work" : "social",
+  id: `conversation-v3-${tier}-${goal}-${variant}${tier===5&&goal==="heritage"?"-celebrate":""}`, route: goal === "travel" ? "travel" : goal === "work" || goal === "school" ? "work" : "social",
   band: tier === 3 ? "elementary" : tier === 4 ? "intermediate" : "advanced", outcome, situation, skill: cards[0].explanation,
   huahuaPose: "coaching", targets: [firstBuild.result, secondBuild.result], match: words.map(p => ({ ...p, label: p.meaning, visual: "word" })),
   build: firstBuild, transferBuild: secondBuild, sentenceWords: words, questionWords: [chat.huahua, followUp.huahua], starter: w("我", "I"),
   mission: situation, speakTargetId: firstBuild.result.id, chat, completionLine,
-  curriculum: { cards, practices: tasks, blocks: cards.map((c, i) => ({ id: c.id, card: c, grammar: i === 0 ? grammar.slice(0,tier===4?2:tier===5?3:1) : grammar.slice(tier===4?2:tier===5?3:1), words: topic.slice(i * 2, i * 2 + 2), practice: tasks[i] })),
+  curriculum: { cards, practices: tasks, blocks: cards.map((c, i) => ({ id: c.id, card: c, grammar: i === 0 ? grammar.slice(0,tier===4?2:tier===5?3:1) : grammar.slice(tier===4?2:tier===5?3:1), words: topicBlocks[i], practice: tasks[i] })),
    vocabularyGroups: [{ id: "core", title: "Useful expressions", wordIds: grammar.map(p => p.id) }, { id: "personalized", title: "Words for your goal", wordIds: topic.map(p => p.id) }],
    pronunciation: false, vocabularyMatching: true, checksAfterTeaching: false, followUp,
    note: { title: "You used both patterns", text: `${cards[0].takeaway}\n${cards[1].takeaway}` } },

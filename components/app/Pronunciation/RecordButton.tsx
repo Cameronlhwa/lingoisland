@@ -53,6 +53,7 @@ function classifyError(message: string, status?: number): RecordErrorKind {
 
 export default function RecordButton({
   sessionId,
+  scoreAudio,
   unitType,
   targetText,
   targetPinyin,
@@ -71,6 +72,7 @@ export default function RecordButton({
   onRetryConsumed,
 }: {
   sessionId: string;
+  scoreAudio?: (blob:Blob)=>Promise<ScoreResult>;
   compact?: boolean;
   unitType: UnitType;
   targetText: string;
@@ -87,6 +89,8 @@ export default function RecordButton({
   retryBlob?: Blob | null;
   onRetryConsumed?: () => void;
 }) {
+  const alive=useRef(true),starting=useRef(false),captureVersion=useRef(0);
+  const [startingMic,setStartingMic]=useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [scoring, setScoring] = useState(false);
@@ -94,7 +98,7 @@ export default function RecordButton({
   const lastBlob = useRef<Blob | null>(null);
   const requestIds = useRef(audioRequestIds);
   const maxSeconds = maxDuration ?? DEFAULT_MAX_SECONDS[unitType];
-  useEffect(()=>{onBusyChange?.(recording||scoring);},[recording,scoring,onBusyChange]);
+  useEffect(()=>{onBusyChange?.(recording||scoring||startingMic);},[recording,scoring,startingMic,onBusyChange]);
   useEffect(()=>()=>onBusyChange?.(false),[onBusyChange]);
 
   useEffect(() => {
@@ -108,9 +112,7 @@ export default function RecordButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording, seconds, maxSeconds]);
 
-  useEffect(() => () => {
-    if (recorder.current) abortPcmRecording(recorder.current);
-  }, []);
+  useEffect(() => {alive.current=true;return () => {alive.current=false;captureVersion.current++;if(recorder.current)abortPcmRecording(recorder.current);};}, []);
 
   useEffect(() => {
     if (retryBlob) {
@@ -124,6 +126,7 @@ export default function RecordButton({
     onRecorded?.(blob);
     setScoring(true);
     try {
+      if(scoreAudio){const result=await scoreAudio(blob);if(alive.current)onScored(markFreshScore(result));return;}
       const form = new FormData();
       form.append("sessionId", sessionId);
       form.append("unitType", unitType);
@@ -153,31 +156,38 @@ export default function RecordButton({
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to score recording.";
       const status = cause && typeof cause === "object" && "status" in cause ? Number((cause as { status: number }).status) : undefined;
-      onError?.({
+      if(alive.current)onError?.({
         kind: classifyError(message, status),
         message,
         audioBlob: lastBlob.current ?? undefined,
       });
     } finally {
-      setScoring(false);
+      if(alive.current)setScoring(false);
     }
   };
 
   const start = async () => {
-    if (disabled || recording || scoring) return;
+    if (disabled || recording || scoring || starting.current) return;
+    starting.current=true;setStartingMic(true);const version=++captureVersion.current;
     stopTextToSpeech();
     stopCelebrationSound();
     prepareCelebrationSound();
     setSeconds(0);
     try {
-      recorder.current = await startPcmRecording();
-      setRecording(true);
+      const pending=startPcmRecording();
+      void pending.then(handle=>{if(!alive.current||version!==captureVersion.current)abortPcmRecording(handle);},()=>{});
+      let timer:ReturnType<typeof setTimeout>|undefined;
+      try {
+       const handle=await Promise.race([pending,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("Microphone request timed out")),12000);})]);
+       if(!alive.current||version!==captureVersion.current)return;
+       recorder.current=handle;setRecording(true);
+      } finally {if(timer)clearTimeout(timer);}
     } catch {
-      onError?.({
+      if(alive.current)onError?.({
         kind: "mic",
-        message: "We need microphone access to hear your pronunciation.",
+        message: "We need microphone access to hear your pronunciation. Allow access and try again.",
       });
-    }
+    } finally {captureVersion.current++;starting.current=false;if(alive.current)setStartingMic(false);}
   };
 
   const stopAndSubmit = async () => {
@@ -195,6 +205,8 @@ export default function RecordButton({
     recorder.current = null;
     await submitBlob(blob);
   };
+
+  if(startingMic)return <p role="status" className="py-4 text-center text-sm">Starting microphone… Allow access when your browser asks.</p>;
 
   if (scoring) {
     return (

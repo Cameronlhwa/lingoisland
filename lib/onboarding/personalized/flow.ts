@@ -154,6 +154,7 @@ export type OnboardingAnswers = {
   estimatedLevel: InternalLevel | null;
   /** Locked first-level-test assignment, separate from the onboarding experiment. */
   firstLevelVariant?: FirstLevelVariant;
+  dragReplyVariant?: FirstLevelVariant;
   firstLesson: FirstLessonProgress;
   availability: { minutes: MinutesKey | null; days: DaysKey | null; session: SessionPreference | null };
   messaging: { channel: "sms" | "whatsapp" | "none" | null; status: MessagingStatus };
@@ -613,6 +614,7 @@ export function lessonXpTotal(progress: FirstLessonProgress) {
 export function parseAnswers(input: unknown, timezone = "UTC"): OnboardingAnswers {
   const raw = obj(input);
   const base = emptyAnswers(onboardingVariant(raw.onboardingVariant));
+  if (raw.dragReplyVariant === "test" || raw.dragReplyVariant === "control") base.dragReplyVariant = firstLevelVariant(raw.dragReplyVariant);
   if (raw.firstLevelVariant === "test" || raw.firstLevelVariant === "control") base.firstLevelVariant = firstLevelVariant(raw.firstLevelVariant);
 
   const goal = obj(raw.goal);

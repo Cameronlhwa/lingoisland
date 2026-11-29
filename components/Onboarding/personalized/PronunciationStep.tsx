@@ -1,5 +1,5 @@
 "use client";
-import { playTextToSpeech } from "@/lib/utils/tts";
+import { playOnboardingTextToSpeech } from "@/lib/utils/tts";
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, RotateCcw, Square, Volume2 } from "lucide-react";
@@ -68,7 +68,7 @@ export function PronunciationStep({
   };
 
   const hear = () => {
-    void playTextToSpeech(word.hanzi, 0.8).catch(() => setStatus("Audio couldn’t play. Try listening again."));
+    void playOnboardingTextToSpeech(word.hanzi, 0.8).catch(() => setStatus("Audio couldn’t play. Try listening again."));
   };
 
   const submit = async (audio: Blob) => {

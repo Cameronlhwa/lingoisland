@@ -13,3 +13,16 @@
  .task .bubble { padding: 12px; border-radius: 19px; }
  .task .question { font-size: 16px; }
 }
+
+.controls { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 14px; margin-top:4px; }
+.controls button { min-height:36px; padding:4px 0; color:#4f6e83; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+.controls button:focus-visible { outline:2px solid #20674f; outline-offset:3px; border-radius:4px; }
+.questionHelp { margin-top:8px; font-size:13px; line-height:1.6; color:#4f6e83; }
+.words { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.words > span { min-width:0; overflow-wrap:anywhere; }
+.completion { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px; padding:12px; }
+.prefixHelp { display:block; margin:2px 0 8px; color:#4f6e83; font-size:12px; font-weight:400; }
+.completion .fragment { display:block; width:100%; min-height:80px; resize:vertical; font-size:18px; }
+@media(max-width:359px) { .words { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.completion > div:first-child { min-width:0; font-size:22px; white-space:nowrap; }
+.completion .prefixHelp { max-width:90px; margin:4px 0 0; font-size:11px; line-height:1.4; white-space:normal; }

@@ -1,7 +1,7 @@
 import {test,expect,type Page} from "@playwright/test";
 import {readFileSync} from "node:fs";
 import {createTestingSession,SESSION_COOKIE} from "../../lib/testing/auth";
-import {PREVIEW_STORAGE_KEY} from "../../lib/testing/config";
+import {PREVIEW_STORAGE_KEY,previewStorageKey} from "../../lib/testing/config";
 import {initialState,LOCAL_STORAGE_KEY} from "../../lib/onboarding/personalized/flow";
 import {finishFirstLesson} from "./helpers/firstLesson";
 const env=readFileSync(".env.local","utf8");
@@ -74,4 +74,16 @@ test("mini-course picker fits phones and keeps its controls accessible",async({p
   const results=await new AxeBuilder({page}).include("main").withTags(["wcag2a","wcag2aa"]).analyze();expect(results.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.failureSummary)}))).toEqual([]);
   if(width!==320)await page.screenshot({path:`/tmp/lingo-mini-course-picker-${width}.png`,fullPage:true});
  }
+});
+
+test("drag reply preview selector uses separate saved progress and the real test variant",async({page})=>{
+ test.setTimeout(60000);await authorised(page);
+ await page.goto("/admin/testing");
+ await page.getByTestId("drag-reply-variant").selectOption("test");
+ await page.getByTestId("preview-course-basic_conversations").click();
+ await finishFirstLesson(page);
+ const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),previewStorageKey("control","test"));
+ expect(saved.answers.dragReplyVariant).toBe("test");
+ expect(Object.keys(saved.answers.firstLesson.writingResponses).some(key=>key.endsWith(":drag"))).toBe(true);
+ expect(await page.evaluate(key=>localStorage.getItem(key),PREVIEW_STORAGE_KEY)).toBeNull();
 });

@@ -96,6 +96,8 @@ const ALLOWED_KEYS = new Set([
   "$feature/mini-lesson-onboarding",
   "$feature/first-level-test",
   "first_level_variant",
+  "drag_reply_variant",
+  "$feature/drag-and-drop-for-higher-levels",
   "status",
   "outcome",
   "reason",

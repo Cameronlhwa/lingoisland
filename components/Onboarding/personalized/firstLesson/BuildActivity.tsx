@@ -1,5 +1,6 @@
 "use client";
-import { playTextToSpeech } from "@/lib/utils/tts";
+import { CorrectCelebration } from "./CorrectCelebration";
+import { playOnboardingTextToSpeech } from "@/lib/utils/tts";
 
 import { isCorrectBuildAnswer } from "@/lib/lessons/buildAnswer";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import type { BuildPrompt } from "@/lib/onboarding/personalized/firstLesson/type
 import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, SKY_PALE, TextButton } from "../ui";
 
 function speak(hanzi: string) {
-  void playTextToSpeech(hanzi, 0.85).catch(() => {});
+  void playOnboardingTextToSpeech(hanzi, 0.85).catch(() => {});
 }
 
 export function BuildActivity({
@@ -49,6 +50,7 @@ export function BuildActivity({
 
   return (
     <div data-testid="lesson-build" data-correct-order={prompt.order.join(",")}>
+      {status==="correct"&&<CorrectCelebration/>}
       <p className="text-[15px] font-semibold" style={{ color: NAVY }}>
         {prompt.prompt}
       </p>

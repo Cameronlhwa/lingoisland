@@ -9,7 +9,10 @@ export type GrammarCard = {
 };
 export type LessonReading = { title: string; text: string; pinyin: string; translation: string };
 export type WritingPractice = {
- task?: {title: string; context?: string; ideas?: string[]; pattern: string; words?: {hanzi: string; meaning: string}[]};
+ task?: {combineFacts?: LessonPhrase[]; question?: LessonPhrase; instruction?: string; title: string; context?: string; ideas?: string[]; pattern: string; words?: {hanzi: string; meaning: string}[]};
+ dragBuild?: BuildPrompt;
+ dragAlternatives?: LessonPhrase[];
+ warmup?: {sentence: LessonPhrase; fragments: string[]; answers: LessonPhrase[]; alternatives?: {order: number[]; sentence: LessonPhrase}[]};
  completion?: {prefix: string; suffix: string};
  kind: "writing"; prompt: string; hint: string; sample: LessonPhrase;
  required: string[]; minSentences?: number; maxSentences?: number;

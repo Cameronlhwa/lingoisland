@@ -29,6 +29,7 @@ export async function playTextToSpeech(
   text: string,
   rate: number = 1.0,
   onEnded?: () => void,
+  endpoint: string = "/api/tts",
 ): Promise<void> {
   if (!text) {
     console.warn('playTextToSpeech: No text provided')
@@ -45,12 +46,12 @@ export async function playTextToSpeech(
     }
 
     // Check cache first
-    const cacheKey = getCacheKey(text, rate)
+    const cacheKey = `${endpoint}|${getCacheKey(text, rate)}`
     let audioUrl = audioCache.get(cacheKey)
 
     if (!audioUrl) {
       // Fetch audio from API
-      const response = await fetch('/api/tts', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -130,4 +131,9 @@ export function clearAudioCache(): void {
     URL.revokeObjectURL(url)
   })
   audioCache.clear()
+}
+
+/** Account-free audio restricted by the server to authored onboarding content. */
+export function playOnboardingTextToSpeech(text: string, rate = 1, onEnded?: () => void) {
+  return playTextToSpeech(text, rate, onEnded, "/api/onboarding/tts");
 }
