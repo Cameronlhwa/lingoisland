@@ -6,8 +6,8 @@ import type {FirstLessonProgress,MatchPair} from "@/lib/onboarding/personalized/
 import {unfamiliarVocabulary,groupedVocabularyBatch,orderedVocabulary} from "@/lib/onboarding/personalized/firstLesson/vocabulary";
 import {CARD_BORDER,GREEN,MUTED,PrimaryButton,SKY_PALE,TextButton} from "../ui";
 import {MatchWords,WordCard} from "./LessonActivities";
-export function VocabularyLesson({words,groups,progress,previouslyKnown,matching=true,polished=false,saving=false,onSave,onComplete,onMistake,onUnavailable}:{
- polished?:boolean;saving?:boolean;matching?:boolean;words:MatchPair[];groups:VocabularyGroup[];progress:FirstLessonProgress;previouslyKnown:ReadonlySet<string>;onSave:(patch:Partial<FirstLessonProgress>)=>void;onComplete:()=>void;onMistake:(id:string)=>void;onUnavailable:()=>void;
+export function VocabularyLesson({words,groups,progress,previouslyKnown,matching=true,completionLabel="Continue to grammar",polished=false,saving=false,onSave,onComplete,onMistake,onUnavailable}:{
+ completionLabel?:string;polished?:boolean;saving?:boolean;matching?:boolean;words:MatchPair[];groups:VocabularyGroup[];progress:FirstLessonProgress;previouslyKnown:ReadonlySet<string>;onSave:(patch:Partial<FirstLessonProgress>)=>void;onComplete:()=>void;onMistake:(id:string)=>void;onUnavailable:()=>void;
 }) {
  const allowed=new Set(words.map(w=>w.id));
  const known=(progress.vocabularyKnownIds??words.filter(w=>previouslyKnown.has(w.hanzi)).map(w=>w.id)).filter(id=>allowed.has(id));
@@ -57,7 +57,7 @@ export function VocabularyLesson({words,groups,progress,previouslyKnown,matching
   <PrimaryButton mobileSticky className="mt-5" data-testid="vocabulary-confirm" onClick={()=>{onSave({vocabularyKnownIds:known,vocabularyChecked:true,vocabularyIndex:0,vocabularyTesting:false});if(!unknown.length)onComplete();}}>{unknown.length?"Learn my new words":"Continue to grammar"}</PrimaryButton>
   <p className="mt-3 text-center text-xs" style={{color:MUTED}}>You’ll still learn and practise this lesson’s grammar pattern.</p>
  </div>;
- if(!unknown.length)return <div data-testid="lesson-vocabulary" data-vocabulary-step="known"><p>You know these words. Let’s use them in a sentence.</p><PrimaryButton mobileSticky className="mt-5" onClick={onComplete}>Continue to grammar</PrimaryButton></div>;
+ if(!unknown.length)return <div data-testid="lesson-vocabulary" data-vocabulary-step="known"><p>You know these words. Let’s use them in a sentence.</p><PrimaryButton mobileSticky className="mt-5" onClick={onComplete}>{completionLabel}</PrimaryButton></div>;
  const word=unknown[index];
  return <div data-testid="lesson-vocabulary" data-vocabulary-step={testing?"test":"teach"} data-vocabulary-index={index} data-batch-ids={batch.map(w=>w.id).join("|")} data-quiz-ids={active?.quizPairs.map(w=>w.id).join("|")}>
   <p className="mb-4 text-center text-xs font-semibold" style={{color:MUTED}}>Vocabulary · Group {active?.round} of {active?.rounds} · {testing?"Let’s see what you remember":`Word ${index-batchStart+1} of ${batch.length}`}</p>

@@ -11,14 +11,15 @@ for (const level of ["new","few_words","simple_sentences","basic_conversations",
   const p={...a.firstLesson,vocabularyKnownIds:known};
   assert.equal(curriculumProgress(lesson,p),0);
   const values:number[]=[];
-  p.phase="vocabulary";values.push(curriculumProgress(lesson,p));
+  if(!lesson.curriculum!.blocks){p.phase="vocabulary";values.push(curriculumProgress(lesson,p));}
   p.phase="frame";for(const step of grammarSteps(lesson.curriculum!)){p.grammarStepId=step.id;values.push(curriculumProgress(lesson,p));}
   if(lesson.curriculum!.pronunciation!==false){p.phase="baseline";values.push(curriculumProgress(lesson,p));}
-  p.phase="prepare";values.push(curriculumProgress(lesson,p));
+  if(!lesson.curriculum!.blocks){p.phase="prepare";values.push(curriculumProgress(lesson,p));}
   p.phase="chat";values.push(curriculumProgress(lesson,p));p.selectedDrinkId=lesson.chat.expectedChoiceId!;values.push(curriculumProgress(lesson,p));
   if(lesson.curriculum!.discussion){assert.ok(curriculumProgress(lesson,p)>=90);p.phase="discussion";values.push(curriculumProgress(lesson,p));p.discussionReplyId=lesson.curriculum!.discussion.expectedChoiceId!;values.push(curriculumProgress(lesson,p));}
+  if(lesson.curriculum!.followUp){p.phase="follow_up";values.push(curriculumProgress(lesson,p));p.followUpReplyId=lesson.curriculum!.followUp.expectedChoiceId!;values.push(curriculumProgress(lesson,p));}
   assert.ok(curriculumProgress(lesson,p)>=97);assert.ok(curriculumProgress(lesson,p)<100);
-  p.phase="revisit";values.push(curriculumProgress(lesson,p));p.phase="note";values.push(curriculumProgress(lesson,p));
+  if(!lesson.curriculum!.blocks){p.phase="revisit";values.push(curriculumProgress(lesson,p));p.phase="note";values.push(curriculumProgress(lesson,p));}
   p.phase="complete";values.push(curriculumProgress(lesson,p));assert.equal(curriculumProgress(lesson,p),100);
   values.forEach((value,index)=>{assert.ok(value>=0&&value<=100);if(index)assert.ok(value>=values[index-1],`${values}`);});
  }

@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {gradeWriting,WRITING_GRADER_PROMPT} from "../../lib/onboarding/personalized/firstLesson/writingGrader";
 import {makeBudgetCourse} from "../../lib/onboarding/personalized/firstLesson/budgetCourseContent";
-const task=makeBudgetCourse(4,"heritage").curriculum!.practices[3];
+const task=makeBudgetCourse(4,"heritage").curriculum!.practices[1];
 if(task.kind!=="writing")throw Error("Missing writing task");
 const practice=task;
 const response=(content:unknown)=>new Response(JSON.stringify({choices:[{message:{content:typeof content==="string"?content:JSON.stringify(content)}}]}),{status:200});

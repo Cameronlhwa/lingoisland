@@ -9,13 +9,16 @@ export type GrammarCard = {
 };
 export type LessonReading = { title: string; text: string; pinyin: string; translation: string };
 export type WritingPractice = {
+ task?: {title: string; context?: string; ideas?: string[]; pattern: string; words?: {hanzi: string; meaning: string}[]};
+ completion?: {prefix: string; suffix: string};
  kind: "writing"; prompt: string; hint: string; sample: LessonPhrase;
  required: string[]; minSentences?: number; maxSentences?: number;
  rubric: string; reading?: LessonReading;
 };
-export type CurriculumPractice = { kind: "build"; build: BuildPrompt }
+export type CurriculumPractice = { kind: "vocabulary"; words: LessonPhrase[] }
+ | { kind: "build"; build: BuildPrompt }
  | { kind: "choice"; prompt: string; choices: LessonPhrase[]; correct?: string; explanation: string; reading?: LessonReading }
  | { kind: "reading"; reading: LessonReading }
  | WritingPractice;
 export type VocabularyGroup = {id:"core"|"personalized";title:string;wordIds:string[]};
-export type Curriculum = { vocabularyGroups:VocabularyGroup[]; cards: GrammarCard[]; practices: CurriculumPractice[]; note: {title: string; text: string}; pronunciation?: boolean; checksAfterTeaching?: boolean; vocabularyMatching?: boolean; followUp?: import("@/lib/onboarding/personalized/firstLesson/types").ChatTurn; afterChat?: {cards: GrammarCard[]; practices: CurriculumPractice[]}; discussion?: import("@/lib/onboarding/personalized/firstLesson/types").ChatTurn };
+export type Curriculum = { blocks?: {id: string; card: GrammarCard; grammar?: LessonPhrase[]; words: LessonPhrase[]; practice: CurriculumPractice}[]; vocabularyGroups:VocabularyGroup[]; cards: GrammarCard[]; practices: CurriculumPractice[]; note: {title: string; text: string}; pronunciation?: boolean; checksAfterTeaching?: boolean; vocabularyMatching?: boolean; followUp?: import("@/lib/onboarding/personalized/firstLesson/types").ChatTurn; afterChat?: {cards: GrammarCard[]; practices: CurriculumPractice[]}; discussion?: import("@/lib/onboarding/personalized/firstLesson/types").ChatTurn };

@@ -14,7 +14,7 @@ for(const level of ["new","few_words","simple_sentences"] as const)test(`${level
   assert.ok(l.match.some(w=>w.hanzi===(level==="new"?"好":level==="few_words"?"会":"能")));
   if(level==="few_words"){assert.ok(!l.match.some(w=>w.hanzi==="说"));assert.match(l.transferBuild.result.pinyin,/bú huì/);}
   for(const p of l.curriculum!.practices)if(p.kind==="build"){
-   assert.equal(p.build.order.map(id=>p.build.chunks.find(c=>c.id===id)!.label).join(""),p.build.result.hanzi);
+   assert.equal(p.build.order.map(id=>p.build.chunks.find(c=>c.id===id)!.label).join(""),p.build.result.hanzi.replace(/[，。！？；]/g,""));
    assert.equal(new Set(p.build.order).size,p.build.order.length);
   }
   for(const target of [...l.targets,...l.chat.choices])assert.ok(isUpdatedPronunciationTarget(target.hanzi));

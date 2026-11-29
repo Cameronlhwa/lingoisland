@@ -93,7 +93,7 @@ test("an unsubscribed guest can receive a writing grade through the middleware a
  });
  try{
   const {POST}=await import("../app/api/onboarding/writing/route");
-  const request=new NextRequest("https://lingoisland.com/api/onboarding/writing",{method:"POST",headers:{origin:"https://lingoisland.com","content-type":"application/json"},body:JSON.stringify({tier:4,goal:"heritage",variant:0,interestKeys:[],lessonId:"methods-v1-4-heritage-0",stepId:"practice:3",answer:"我想吃面条或者饺子"})});
+  const request=new NextRequest("https://lingoisland.com/api/onboarding/writing",{method:"POST",headers:{origin:"https://lingoisland.com","content-type":"application/json"},body:JSON.stringify({tier:4,goal:"heritage",variant:0,interestKeys:[],lessonId:"conversation-v3-4-heritage-0",stepId:"more-comparison:create",answer:"我觉得饺子比面条更好吃，面条比饺子更清淡。"})});
   assert.equal((await middleware(request)).status,200);
   const response=await POST(request);
   assert.equal(response.status,200);

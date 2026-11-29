@@ -1,4 +1,5 @@
 "use client";
+import { stopTextToSpeech } from "@/lib/utils/tts";
 import { LessonRecap } from "./firstLesson/LessonRecap";
 import {LessonIntroImage} from "./firstLesson/LessonIntroImage";
 import chatStyles from "./firstLesson/LessonChat.module.css";
@@ -65,7 +66,8 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   });
   const progressRef = useRef(progress);
   const phase = progress.phase;
-  const compactCompletion = lesson.id.startsWith("likes-");
+  const staged = Boolean(lesson.curriculum?.blocks?.length);
+  const compactCompletion = lesson.id.startsWith("likes-") || staged;
   const chatting = phase === "chat" || phase === "discussion" || phase === "follow_up";
   const activeChat = phase === "follow_up" ? lesson.curriculum?.followUp ?? lesson.chat : phase === "discussion" ? lesson.curriculum?.discussion ?? lesson.chat : lesson.chat;
   const sentReplyId = phase === "follow_up" ? progress.followUpReplyId : phase === "discussion" ? progress.discussionReplyId : progress.selectedDrinkId;
@@ -99,7 +101,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   const beginnerRounds = !lesson.curriculum && lesson.template?.tier === 1 && teaching.length >= 2;
   const roundPairs = lesson.match.filter(p => teaching.slice(Math.max(0, teachingIndex - 2), teachingIndex + 1).some(w => w.id === p.id));
   const phases = PHASES.filter(p => {
-    if (lesson.curriculum) return ["intro", "vocabulary", "frame", ...(lesson.curriculum.pronunciation === false ? [] : ["baseline"]), "prepare", "chat", ...(lesson.curriculum.followUp ? ["follow_up"] : []), ...(lesson.curriculum.afterChat ? ["short_question"] : []), ...(lesson.curriculum.discussion ? ["discussion"] : []), "note", "complete"].includes(p);
+    if (lesson.curriculum) return ["intro", ...(lesson.curriculum.blocks ? [] : ["vocabulary"]), "frame", ...(lesson.curriculum.pronunciation === false ? [] : ["baseline"]), ...(lesson.curriculum.blocks ? [] : ["prepare"]), "chat", ...(lesson.curriculum.followUp ? ["follow_up"] : []), ...(lesson.curriculum.afterChat ? ["short_question"] : []), ...(lesson.curriculum.discussion ? ["discussion"] : []), ...(lesson.curriculum.blocks ? [] : ["note"]), "complete"].includes(p);
     if (["follow_up", "short_question", "discussion", "note", "vocabulary"].includes(p)) return false;
     if (["beginner_match", "beginner_recall"].includes(p)) return beginnerRounds;
     if (beginnerRounds && ["recognize", "meaning", "listen"].includes(p)) return false;
@@ -140,14 +142,15 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       alive.current = false; captureRequest.current += 1; if (timer.current) clearTimeout(timer.current); if (typingTimer.current) clearTimeout(typingTimer.current); if (xpTimer.current) clearTimeout(xpTimer.current);
       if (recorder.current) abortPcmRecording(recorder.current); scoreAbort.current?.abort();
       urls.current.forEach(url => URL.revokeObjectURL(url));
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stopTextToSpeech();
     };
   }, []);
   const finish = () => {
+    if (staged && !progressRef.current.selectedDrinkId) { go("chat"); return; }
     if (lesson.curriculum?.followUp && !progressRef.current.followUpReplyId) { go("follow_up"); return; }
     if (lesson.curriculum?.afterChat && !progressRef.current.shortQuestionComplete) { go("short_question"); return; }
     if (lesson.curriculum?.discussion && !progressRef.current.discussionReplyId) { go("discussion"); return; }
-    if (lesson.curriculum && progressRef.current.phase !== "note") { go("note"); return; }
+    if (lesson.curriculum && !staged && progressRef.current.phase !== "note") { go("note"); return; }
     setCelebration(n=>n+1);
     const completed = save({ phase: "complete", completedAt: new Date().toISOString() }, "exchange");
     track(ONBOARDING_EVENTS.firstLessonCompleted, { lesson_id: lesson.id, xp_total: lessonXpTotal(completed), speaking_path: completed.speakingPath, used_alternative: completed.usedAlternative });
@@ -205,7 +208,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     if (starting.current || recorder.current || busy) return;
     if (attemptKind !== "chat" && progressRef.current.baseline && progressRef.current.coachRetries >= 2) return;
     if (attemptKind === "chat" && !validateChoice()) return;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopTextToSpeech();
     const request = ++captureRequest.current;
     starting.current = true; setBusy(true); setStatus("Getting your microphone ready…"); setKind(attemptKind);
     try {
@@ -233,6 +236,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   const afterChatSteps = afterChatCurriculum ? grammarSteps(afterChatCurriculum) : [];
   const afterChatIndex = grammarStepIndex(afterChatSteps, progress.afterChatStepId);
   const afterChatStep = afterChatSteps[afterChatIndex];
+  const writingTask = phase === "frame" && conceptStep?.kind !== "teach" && conceptStep?.practice.kind === "writing" && Boolean(conceptStep.practice.task);
   const phaseIndex = phase === "revisit" ? phases.length-2 : phases.indexOf(phase);
   const roundPhase = ["teach_first", "beginner_match", "beginner_recall"].includes(phase);
   const roundFraction = (Math.floor(teachingIndex / 2) + (phase === "teach_first" ? 0 : phase === "beginner_match" ? 0.55 : 0.8)) / Math.ceil(teaching.length / 2);
@@ -243,15 +247,15 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   let title = phase === "vocabulary" ? (progress.vocabularyChecked ? "A few words, then a little practice." : "Let’s build on what you know.") : phase === "teach_first" && lesson.template ? (teaching.length===1 && teaching[0].hanzi===lesson.build.result.hanzi ? "A useful way to say it." : "Learn the pieces you’ll use.") : phase === "chat" && lesson.template ? lesson.outcome : phase === "frame" && simplePhrase ? "Use it in a conversation." : phase === "note" ? lesson.curriculum?.note.title ?? "Remember this" : phase === "frame" && lesson.curriculum ? "Discover the pattern. Then use it." : phase === "intro" ? lesson.outcome : phase === "chat" ? `Your mission: ${lesson.mission.toLowerCase()}.` : phase === "complete" ? lesson.completionLine : phase === "prepare" && lesson.template ? (lesson.chat.huahua.hanzi.includes("？") ? "Understand Huahua’s question." : "Understand Huahua’s message.") : HEADINGS[phase]?.[0] ?? "Practice with Huahua";
   let subtitle = phase === "vocabulary" ? "Learn only the words you need, up to three at a time." : phase === "prepare" && lesson.template ? "A short explanation, then your conversation." : phase === "frame" && simplePhrase ? "A short phrase can do a lot." : phase === "intro" ? lesson.situation : HEADINGS[phase]?.[1];
   if (phase === "frame" && conceptStep) {
-    title = conceptStep.kind === "teach" ? conceptStep.card.title : conceptStep.kind === "check" ? "Your turn." : "Put it into practice.";
+    title = conceptStep.kind === "teach" ? conceptStep.card.title : conceptStep.kind === "check" ? "Your turn." : conceptStep.practice.kind === "vocabulary" ? "Learn the words. Then match them." : "Put it into practice.";
     subtitle = conceptStep.kind === "teach" ? (conceptStep.card.showExplanation ? undefined : conceptStep.card.explanation) : conceptStep.kind === "check" ? "Use the idea you just learned." : "Use what you’ve learned in a situation that matters to you.";
   }
   if (phase === "short_question" && afterChatStep) {
     title = afterChatStep.kind === "teach" ? afterChatStep.card.title : "Try the short question.";
     subtitle = afterChatStep.kind === "teach" && !afterChatStep.card.showExplanation ? afterChatStep.card.explanation : undefined;
   }
-  if (phase === "follow_up") { title = "Now it’s your turn to ask."; subtitle = "Ask Huahua what they like."; }
-  if (phase === "complete" && compactCompletion) { title = "You did it!"; subtitle = "You shared a like and asked a question."; }
+  if (phase === "follow_up") { title = staged ? "Keep the conversation going." : "Now it’s your turn to ask."; subtitle = staged ? "Use the second pattern to answer Huahua’s follow-up." : "Ask Huahua what they like."; }
+  if (phase === "complete" && compactCompletion) { title = "You did it!"; subtitle = staged ? "You used both patterns in a conversation." : "You shared a like and asked a question."; }
   if (beginnerRounds && phase === "teach_first") {
     title = "Learn one word at a time.";
     subtitle = "Read the meaning and play the audio. You’ll practise after every two new words.";
@@ -296,7 +300,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
         .onboarding-mini-lesson .lesson-message, .onboarding-mini-lesson .lesson-correct { animation: lesson-arrive .22s ease-out both; }
       }
     `}</style>
-    <StepFrame hideTitle={chatting || (phase === "note" && lesson.id.startsWith("likes-"))} compact={chatting || (phase === "frame" && Boolean(lesson.curriculum))} key={phase === "frame" && conceptStep ? `${phase}:${conceptStep.id}` : phase} title={title} subtitle={chatting ? undefined : subtitle} onBack={null} header={<div ref={heading} tabIndex={-1} className="outline-none">
+    <StepFrame hideTitle={writingTask || chatting || (phase === "note" && lesson.id.startsWith("likes-"))} compact={chatting || (phase === "frame" && Boolean(lesson.curriculum))} key={phase === "frame" && conceptStep ? `${phase}:${conceptStep.id}` : phase} title={title} subtitle={chatting || writingTask ? undefined : subtitle} onBack={null} header={<div ref={heading} tabIndex={-1} className="outline-none">
         <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold" style={{ color: MUTED }}><button type="button" disabled={recording || busy} onClick={() => { if (phase === "intro") back?.(); else if (phase === "frame" && conceptIndex > 0) save({grammarIndex:conceptIndex-1,grammarStepId:conceptSteps[conceptIndex-1].id}); else if (phase === "short_question" && afterChatIndex > 0) save({afterChatStepId:afterChatSteps[afterChatIndex-1].id}); else { const index = phases.indexOf(phase); go(phases[Math.max(0, index - 1)]); } }} aria-label={phase === "intro" ? "Back to your plan" : "Previous lesson step"} className="flex min-h-11 items-center gap-1"><ChevronLeft size={16} aria-hidden />Back</button><span>{phase === "complete" ? "Complete" : chatting ? "Chat with Huahua" : "Your first lesson"}</span><span data-testid="lesson-xp">{xp} / {LESSON_XP_TOTAL} XP</span></div>
         <div role="progressbar" aria-label="Lesson progress" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} className={`${chatting ? "mb-4" : "mb-5"} h-2 overflow-hidden rounded-full`} style={{ background: "#E7F0F6" }}><div className="h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-500" style={{ background: GREEN, transform: `scaleX(${percentage / 100})` }} /></div>
       </div>}>
@@ -308,8 +312,8 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
         <LessonIntroImage goal={answers.goal.primary}/>
         <p className="my-4 text-sm sm:hidden" style={{color:NAVY}}>Learn useful words, build a sentence, then try it with Huahua.</p>
         <ul className="my-5 hidden space-y-3 text-sm sm:block" style={{ color: NAVY }}>{[lesson.template?.tier && lesson.template.tier >= 4 ? "Learn a useful way to express yourself" : lesson.route === "work" ? "Expand your work vocabulary" : lesson.route === "travel" ? "Build vocabulary for your next trip" : "Find words to connect with others", "Turn new words into a sentence you can use", "Put it into practice with Huahua, your personalized Mandarin companion"].map(text => <li key={text} className="flex items-center gap-2"><Check size={17} style={{ color: GREEN }} aria-hidden />{text}</li>)}</ul>
-        <p data-testid="lesson-learning-budget" className="text-center text-xs" style={{ color: MUTED }}>{progress.coursePlacement ? (lesson.match.some(w=>!progress.vocabularyKnownIds?.includes(w.id)) ? `${lesson.match.filter(w=>!progress.vocabularyKnownIds?.includes(w.id)).length} new words and expressions · One useful grammar family` : "Familiar words · One useful pattern to practise") : "About 5–8 minutes · Extra practice is optional"}</p>
-        <PrimaryButton className="mt-6" mobileSticky data-testid="lesson-start" onClick={() => go(lesson.curriculum ? "vocabulary" : "teach_first")}>Let’s learn</PrimaryButton>
+        <p data-testid="lesson-learning-budget" className="text-center text-xs" style={{ color: MUTED }}>{progress.coursePlacement ? (lesson.match.some(w=>!progress.vocabularyKnownIds?.includes(w.id)) ? `${lesson.match.filter(w=>!progress.vocabularyKnownIds?.includes(w.id)).length} new words and expressions · ${staged ? "Two useful patterns" : "One useful grammar family"}` : staged ? "Familiar words · Two useful patterns to practise" : "Familiar words · One useful pattern to practise") : "About 5–8 minutes · Extra practice is optional"}</p>
+        <PrimaryButton className="mt-6" mobileSticky data-testid="lesson-start" onClick={() => go(staged ? "frame" : lesson.curriculum ? "vocabulary" : "teach_first", {}, staged ? "meaning" : undefined)}>Let’s learn</PrimaryButton>
         {!lesson.curriculum && <TextButton className="mt-2" data-testid="lesson-already-know" onClick={switchLesson}>{progress.usedAlternative || (!alternative && !onAlternative) ? "Practice this in context" : "I already know this"}</TextButton>}
       </>}
       {(phase === "teach_first" || phase === "teach_second") && <>
@@ -330,7 +334,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       {phase === "vocabulary" && lesson.curriculum && <VocabularyLesson matching={lesson.curriculum.vocabularyMatching!==false} groups={lesson.curriculum.vocabularyGroups} words={lesson.match} progress={progress} previouslyKnown={vocabularyEvidence(answers).known} onSave={save} onComplete={()=>go("frame",{},"meaning")} onMistake={mistake} onUnavailable={failAudio}/>}
       {phase === "meaning" && <MatchWords pairs={lesson.match} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>go("listen",{},"meaning")}/>}
       {phase === "listen" && <MeaningQuiz pairs={quizPairs} targetIndex={Math.min(1,lesson.match.length-1)} listening={!audioUnavailable} silent={audioUnavailable} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("frame")} />}
-      {phase === "frame" && (lesson.curriculum ? <GrammarPractice writingContext={{tier:lesson.template?.tier??4,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}} initialStepId={progress.grammarStepId} onProgress={(grammarIndex,grammarStepId)=>save({grammarIndex,grammarStepId})} curriculum={lesson.curriculum} responses={progress.writingResponses} onResponse={(id,text)=>save({writingResponses:{...progressRef.current.writingResponses,[id]:text}})} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>{ if(lesson.curriculum?.pronunciation===false){save({},"build");go("prepare",{speakingPath:"skipped"},"speaking");}else go("baseline",{},"build");}}/> : <>
+      {phase === "frame" && (lesson.curriculum ? <GrammarPractice vocabularySteps={progress.vocabularySteps} onVocabularyProgress={(id,value)=>save({vocabularySteps:{...progressRef.current.vocabularySteps,[id]:value}})} knownWordIds={progress.vocabularyKnownIds} writingContext={{tier:lesson.template?.tier??4,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}} initialStepId={progress.grammarStepId} onProgress={(grammarIndex,grammarStepId)=>save({grammarIndex,grammarStepId})} curriculum={lesson.curriculum} responses={progress.writingResponses} onResponse={(id,text)=>save({writingResponses:{...progressRef.current.writingResponses,[id]:text}})} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>{ if(staged){save({},"build");go("chat",{speakingPath:"skipped"},"speaking");say(lesson.chat.huahua.hanzi,failAudio);}else if(lesson.curriculum?.pronunciation===false){save({},"build");go("prepare",{speakingPath:"skipped"},"speaking");}else go("baseline",{},"build");}}/> : <>
         <p className="mb-4 rounded-2xl p-4 text-sm leading-relaxed" style={{background:SKY_PALE,color:NAVY}}>{lesson.skill}</p><SentenceBreakdown words={lesson.sentenceWords} sentence={lesson.transferBuild.result} onUnavailable={failAudio} />
         <PrimaryButton mobileSticky className="mt-6" onClick={() => go("supported")}>{simplePhrase ? "Practice using it" : "Try building it"}</PrimaryButton>
       </>)}
@@ -354,16 +358,18 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       {phase === "transfer" && <BuildSentence prompt={lesson.transferBuild} supported options={lesson.match} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("baseline", {}, "build")} />}
       {phase === "prepare" && <PrepareMessage lesson={lesson} onMistake={mistake} onUnavailable={failAudio} onContinue={()=>{setChoice(null);go("chat");say(lesson.chat.huahua.hanzi,failAudio);}}/>}
       {chatting && <div data-testid="lesson-chat" className={chatStyles.chat}>
+        {staged && <p className="mb-3 text-sm font-semibold" style={{color:GREEN}} data-testid="chat-message-count">Message {phase === "follow_up" ? 2 : 1} of 2</p>}
+        {staged && phase === "follow_up" && progress.selectedDrinkId && <div className="mb-4" data-testid="chat-first-message"><Bubble mine phrase={lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId)!}/></div>}
         {lesson.template && <ChatSituation mission={activeChat.mission} fallback={phase === "discussion" ? "Acknowledge Huahua’s concern and explain a balanced response." : lesson.template.scene}/>}
         {phase === "discussion" && <div className="mb-3 rounded-xl px-3 py-2" style={{background:SKY_PALE}}><p className="text-xs font-bold" style={{color:MUTED}}>Your first point</p><p className="mt-1 text-sm" lang="zh-CN">{(lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.chat.choices[1]).hanzi}</p></div>}
-        {phase === "follow_up" && !sentReplyId && <section className={chatStyles.emptyChat} aria-label="Empty conversation with Huahua" data-testid="chat-empty">
+        {!staged && phase === "follow_up" && !sentReplyId && <section className={chatStyles.emptyChat} aria-label="Empty conversation with Huahua" data-testid="chat-empty">
           <div className={chatStyles.emptyChatHeader}>
             <span className={chatStyles.emptyChatAvatar} aria-hidden>H</span>
             <span>Huahua</span>
           </div>
           <div className={chatStyles.emptyChatSpace} />
         </section>}
-        {phase !== "follow_up" && <>
+        {(phase !== "follow_up" || staged) && <>
         <div className="mb-2 flex items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{background:"#E9DFD1",color:NAVY}} aria-hidden>H</span>
           <p className="text-sm font-bold">Huahua</p>
@@ -391,7 +397,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
           </div>
         </>}
         {chatError && <Feedback>That is a valid Mandarin reply meaning “{activeChat.choices.find(p=>p.id===choice)?.meaning}”. {activeChat.mission?.task ?? lesson.mission} Choose the reply that expresses that intention.</Feedback>}
-        {sentReplyId ? <PrimaryButton className="mt-4" disabled={typing} mobileSticky data-testid="lesson-chat-finish" onClick={()=>(phase==="chat" && lesson.curriculum?.followUp ? go("follow_up") : phase==="chat" && progress.mistakes?.length ? go("revisit") : finish())}>{phase==="chat" && lesson.curriculum?.followUp ? "Now ask Huahua" : lesson.curriculum?.afterChat && phase==="follow_up" ? "Learn the shorter question" : phase==="chat" && lesson.curriculum?.discussion ? "Hear another perspective" : "Finish my lesson"}</PrimaryButton> : <div className="mt-4">
+        {sentReplyId ? <PrimaryButton className="mt-4" disabled={typing} mobileSticky data-testid="lesson-chat-finish" onClick={()=>(phase==="chat" && lesson.curriculum?.followUp ? go("follow_up") : phase==="chat" && !staged && progress.mistakes?.length ? go("revisit") : finish())}>{phase==="chat" && lesson.curriculum?.followUp ? (staged ? "Continue the conversation" : "Now ask Huahua") : lesson.curriculum?.afterChat && phase==="follow_up" ? "Learn the shorter question" : phase==="chat" && lesson.curriculum?.discussion ? "Hear another perspective" : "Finish my lesson"}</PrimaryButton> : <div className="mt-4">
           {speaker("chat","Say & send",false,!choice)}
           <TextButton className="mt-1 w-full" data-testid="lesson-chat-skip-speak" disabled={!choice||busy||recording} onClick={()=>{if(validateChoice())deliver();}}>Send without speaking</TextButton>
         </div>}
@@ -410,8 +416,8 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
           <p className="mb-5 flex items-center justify-center gap-2 text-base font-bold" style={{color:GREEN}}><Check size={22} aria-hidden/>Mission complete · {xp} XP</p>
           <div className="grid gap-3">
             {[
-              {label:"You shared a like", phrase:lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.targets[0]},
-              ...(lesson.curriculum?.followUp ? [{label:"You asked a question", phrase:lesson.curriculum.followUp.choices.find(p=>p.id===progress.followUpReplyId) ?? lesson.curriculum.followUp.choices[0]}] : []),
+              {label:staged ? "You used the first pattern" : "You shared a like", phrase:lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.targets[0]},
+              ...(lesson.curriculum?.followUp ? [{label:staged ? "You used the second pattern" : "You asked a question", phrase:lesson.curriculum.followUp.choices.find(p=>p.id===progress.followUpReplyId) ?? lesson.curriculum.followUp.choices[0]}] : []),
             ].map(({label,phrase},index)=><div key={label} data-testid={index===1?"lesson-follow-up-recap":"lesson-like-recap"} className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{background:"#EFF7F2",color:NAVY}}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{background:"#DDEFE3",color:GREEN}}><Check size={20} aria-hidden/></span>
               <div className="min-w-0"><p className="text-sm font-semibold" style={{color:GREEN}}>{label}</p><p className="mt-1 break-words text-xl font-bold leading-snug" lang="zh-CN">{phrase.hanzi}</p><p className="mt-1 text-sm leading-relaxed" style={{color:MUTED}}>{phrase.meaning}</p></div>

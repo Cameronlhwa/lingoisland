@@ -66,12 +66,21 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
           const step=grammarSteps(phase==="short_question"?{...lesson.curriculum,...lesson.curriculum.afterChat!}:lesson.curriculum)[index];
           if(step.kind==="teach"){await press(page.getByTestId("grammar-continue"));break;}
           const practice=step.practice;
-          if(practice.kind==="build"){
+          if(practice.kind==="vocabulary"){
+            const stage=await page.getByTestId("lesson-vocabulary").getAttribute("data-vocabulary-step");
+            if(stage==="known")await press(page.getByRole("button",{name:"Try a sentence",exact:true}));
+            else if(stage==="teach")await press(page.getByTestId("lesson-teach-continue"));
+            else {
+              for(const word of practice.words){const tile=page.getByTestId(`match-tile-${word.id}`);if(await tile.isVisible()&&await tile.isEnabled()){await press(tile);await press(page.getByTestId(`match-slot-${word.id}`));}}
+              await press(page.getByTestId("lesson-match-continue"));
+            }
+          }
+          else if(practice.kind==="build"){
             for(const id of practice.build.order)await press(page.getByTestId(`build-chunk-${id}`));
             await press(page.getByTestId("lesson-build-check"));await press(page.getByTestId("lesson-build-continue"));
           }else if(practice.kind==="reading")await press(page.getByTestId("reading-continue"));
           else if(practice.kind==="writing"){
-            await page.getByTestId("writing-answer").fill(practice.sample.hanzi);await press(page.getByTestId("writing-check"));
+            await page.getByTestId("writing-answer").fill(practice.completion ? practice.sample.hanzi.slice(practice.completion.prefix.length, practice.completion.suffix ? -practice.completion.suffix.length : undefined) : practice.sample.hanzi);await press(page.getByTestId("writing-check"));
             if(await page.getByTestId("writing-reviewed").isVisible())await page.getByTestId("writing-reviewed").check();
             await press(page.getByTestId("writing-check"));
           }else{await press(page.getByTestId(`grammar-option-${practice.correct??practice.choices[0].id}`));await press(page.getByTestId("grammar-check"));await press(page.getByTestId("grammar-check"));}

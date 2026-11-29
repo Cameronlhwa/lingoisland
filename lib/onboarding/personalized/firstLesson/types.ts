@@ -116,6 +116,8 @@ export type FirstLessonProgress = {
   vocabularyChecked?: boolean;
   vocabularyIndex?: number;
   vocabularyTesting?: boolean;
+  /** Each teaching block resumes its own word slide or pending matching round. */
+  vocabularySteps?: Record<string, {index: number; testing: boolean}>;
   grammarIndex?: number;
   grammarStepId?: string;
   writingResponses?: Record<string, string>;

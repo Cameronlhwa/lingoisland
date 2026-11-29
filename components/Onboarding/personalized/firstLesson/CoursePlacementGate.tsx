@@ -6,8 +6,8 @@ import type { FirstLessonProgress } from "@/lib/onboarding/personalized/firstLes
 import { EMPTY_FIRST_LESSON } from "@/lib/onboarding/personalized/firstLesson/types";
 import { vocabularyEvidence } from "@/lib/onboarding/personalized/firstLesson/templates";
 import { makeBudgetCourse, type BudgetCourse, type CourseTier } from "@/lib/onboarding/personalized/firstLesson/budgetCourseContent";
-import { beginPlacement, parseCoursePlacement, recordWordCheck, finishGrammarProbe, placementWordsToShow, placeCourse, placementFoundationIds, type CoursePlacement } from "@/lib/onboarding/personalized/firstLesson/coursePlacement";
-import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, StepFrame, TextButton, SKY_PALE } from "../ui";
+import { beginPlacement, parseCoursePlacement, recordWordCheck, finishGrammarProbe, placementWordsToShow, placeCourse, type CoursePlacement } from "@/lib/onboarding/personalized/firstLesson/coursePlacement";
+import { CARD_BORDER, GREEN, MUTED, PrimaryButton, StepFrame, TextButton, SKY_PALE } from "../ui";
 
 export function CoursePlacementGate({answers,tier,onSave,onBack,children}:{answers:OnboardingAnswers;tier:CourseTier;onSave:(progress:FirstLessonProgress)=>void;onBack:(()=>void)|null;children:(course:BudgetCourse)=>ReactNode}) {
  const goal=answers.goal.primary??"other", firstLevel=answers.firstLevelVariant??"control";
@@ -44,19 +44,17 @@ export function CoursePlacementGate({answers,tier,onSave,onBack,children}:{answe
   // Persist the draft without choosing a course until Continue is pressed.
   persist({...placement,evidence});
  };
- const supporting=new Set(placementFoundationIds(course));
+
  return <StepFrame title="Let’s find your starting point." subtitle="Tap words you understand. Leave the others unselected." onBack={onBack}>
   <div data-testid="course-placement" data-course-tier={placement.tier} data-course-variant={placement.variant}>
    {placement.notice&&<p role="status" className="mb-4 rounded-2xl p-3 text-sm" style={{background:SKY_PALE,color:GREEN}}>{placement.notice}</p>}
    {placement.visited.length>0&&<p className="mb-3 text-sm" style={{color:MUTED}}>Just a few different words to check. We’ve kept your earlier answers.</p>}
-   <p className="mb-4 font-semibold" style={{color:NAVY}}>{course.outcome}</p>
-   {[{title:"A few words from this lesson",words:visible.filter(w=>!supporting.has(w.id))},{title:"A few words we’ll build on",words:visible.filter(w=>supporting.has(w.id))}].filter(g=>g.words.length).map(group=><div key={group.title} className="mb-4">
-    <p className="mb-2 text-sm font-semibold" style={{color:MUTED}}>{group.title}</p>
-    <div className="grid grid-cols-3 gap-2">{group.words.map(w=><button key={w.id} type="button" aria-pressed={selected.includes(w.id)} data-testid={`known-word-${w.id}`} onClick={()=>changeKnown(selected.includes(w.id)?selected.filter(id=>id!==w.id):[...selected,w.id])} className="min-h-[64px] rounded-2xl border-2 px-2 py-2 sm:min-h-20 sm:px-3 sm:py-3 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{borderColor:selected.includes(w.id)?GREEN:CARD_BORDER,background:selected.includes(w.id)?SKY_PALE:"white",outlineColor:GREEN}}><span lang="zh-CN" className="block text-xl font-bold">{w.hanzi}</span><span className="mt-1 block text-sm" style={{color:MUTED}}>{w.pinyin}</span></button>)}</div>
-   </div>)}
+   <div className="mb-4">
+    <div className="grid grid-cols-3 gap-2">{visible.map(w=><button key={w.id} type="button" aria-pressed={selected.includes(w.id)} data-testid={`known-word-${w.id}`} onClick={()=>changeKnown(selected.includes(w.id)?selected.filter(id=>id!==w.id):[...selected,w.id])} className="min-h-[64px] rounded-2xl border-2 px-2 py-2 sm:min-h-20 sm:px-3 sm:py-3 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{borderColor:selected.includes(w.id)?GREEN:CARD_BORDER,background:selected.includes(w.id)?SKY_PALE:"white",outlineColor:GREEN}}><span lang="zh-CN" className="block text-xl font-bold">{w.hanzi}</span><span className="mt-1 block text-sm" style={{color:MUTED}}>{w.pinyin}</span></button>)}</div>
+   </div>
    <div className="flex flex-wrap justify-center gap-3"><TextButton data-testid="vocabulary-know-all" onClick={()=>changeKnown(visible.map(w=>w.id))}>I know all of these</TextButton><TextButton data-testid="vocabulary-know-none" onClick={()=>changeKnown([])}>These are all new</TextButton></div>
    <PrimaryButton mobileSticky data-testid="course-placement-continue" className="mt-4" onClick={()=>persist(recordWordCheck(placement,selected))}>Find my lesson</PrimaryButton>
-   <p className="mt-3 text-center text-xs" style={{color:MUTED}}>New lesson words are expected. We mainly use the foundations to find your starting point.</p>
+   <p className="mt-3 text-center text-xs" style={{color:MUTED}}>New words are expected. We’ll teach the ones you need.</p>
   </div>
  </StepFrame>;
 }

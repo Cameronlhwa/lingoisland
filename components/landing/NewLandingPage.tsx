@@ -1,4 +1,5 @@
 "use client";
+import { playTextToSpeech, stopTextToSpeech } from "@/lib/utils/tts";
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -425,20 +426,7 @@ function LessonCards() {
 }
 
 function speak(text: string, onUnavailable: () => void) {
-  if (!("speechSynthesis" in window)) {
-    onUnavailable();
-    return;
-  }
-  window.speechSynthesis.cancel();
-  const voice = new SpeechSynthesisUtterance(text);
-  voice.lang = "zh-CN";
-  voice.rate = 0.8;
-  voice.onerror = onUnavailable;
-  const chinese = window.speechSynthesis
-    .getVoices()
-    .find((v) => v.lang.toLowerCase().startsWith("zh"));
-  if (chinese) voice.voice = chinese;
-  window.speechSynthesis.speak(voice);
+  void playTextToSpeech(text, 0.8).catch(onUnavailable);
 }
 
 function LessonPreview() {
@@ -450,14 +438,14 @@ function LessonPreview() {
   const steps = ["Learn the pattern", "Make it useful", "Try it yourself"];
   function close() {
     dialog.current?.close();
-    window.speechSynthesis?.cancel();
+    stopTextToSpeech();
   }
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
     const restore = () => {
       document.body.style.overflow = "";
-      window.speechSynthesis?.cancel();
+      stopTextToSpeech();
       opener.current?.focus();
     };
     element.addEventListener("close", restore);

@@ -1,16 +1,12 @@
 "use client";
+import { playTextToSpeech } from "@/lib/utils/tts";
 
 import { useMemo, useState } from "react";
 import type { MatchPair } from "@/lib/onboarding/personalized/firstLesson/types";
 import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, SKY_PALE } from "../ui";
 
 function speak(hanzi: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const utterance = new SpeechSynthesisUtterance(hanzi);
-  utterance.lang = "zh-CN";
-  utterance.rate = 0.85;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
+  void playTextToSpeech(hanzi, 0.85).catch(() => {});
 }
 
 export function MatchActivity({

@@ -567,6 +567,9 @@ export function parseFirstLesson(raw: unknown): FirstLessonProgress {
     vocabularyKnownIds: Array.isArray(value.vocabularyKnownIds) ? Array.from(new Set(value.vocabularyKnownIds.filter((id): id is string => typeof id === "string" && id.length <= 80))).slice(0,30) : undefined,
     vocabularyChecked: value.vocabularyChecked === true,
     vocabularyTesting: value.vocabularyTesting === true,
+    vocabularySteps: Object.fromEntries(Object.entries(obj(value.vocabularySteps))
+      .filter(([key]) => /^[a-z0-9:-]{1,94}:words$/.test(key)).slice(0,12)
+      .map(([key,raw]) => { const step=obj(raw); return [key,{index:Math.max(0,Math.min(30,Math.trunc(Number(step.index)||0))),testing:step.testing===true}]; })),
     vocabularyIndex: typeof value.vocabularyIndex === "number" && Number.isFinite(value.vocabularyIndex) ? Math.max(0,Math.min(30,Math.trunc(value.vocabularyIndex))) : 0,
     grammarStepId: typeof value.grammarStepId === "string" && /^[a-z0-9:-]{1,100}$/.test(value.grammarStepId) ? value.grammarStepId : undefined,
     grammarIndex: Math.max(0, Math.min(30, Math.trunc(Number(value.grammarIndex) || 0))),
