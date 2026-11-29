@@ -3,7 +3,7 @@ import type { OnboardingAnswers } from "../flow";
 import { firstLevelVariant, type FirstLevelVariant } from "../experiment";
 import type { GoalKey } from "../goals";
 export type CoursePlacement = {
- revision:typeof COURSE_REVISION; assessmentVersion:2; goal:GoalKey; requestedTier:CourseTier;
+ revision:typeof COURSE_REVISION; assessmentVersion:2|3; goal:GoalKey; requestedTier:CourseTier;
  tier:CourseTier; variant:number; status:"checking"|"probe"|"ready";
  wordCheckRounds?:number; firstLevelVariant?:FirstLevelVariant; evidence:Record<string,boolean>; checkedIds:string[]; mastered:CourseTier[]; visited:string[]; notice?:string;
 };
@@ -12,15 +12,16 @@ function courseForPlacement(p:CoursePlacement) {
 }
 const GOALS:GoalKey[]=["heritage","work","school","travel","everyday","other"];
 export function placementTargetIds(course:BudgetCourse):string[]{
+ if(course.curriculum?.blocks)return course.budget.grammarIds;
  return Array.from(new Set([...course.budget.grammarIds,...course.budget.topicIds])).slice(0,3);
 }
 export function placementFoundationIds(course:BudgetCourse):string[]{return course.budget.foundationIds??course.budget.prerequisiteIds;}
 export function placementAssessmentWords(course:BudgetCourse){
- const ids=[...placementTargetIds(course),...placementFoundationIds(course)];
+ const ids=course.curriculum?.blocks ? [...course.budget.grammarIds,...course.budget.topicIds] : [...placementTargetIds(course),...placementFoundationIds(course)];
  return ids.flatMap(id=>{const w=course.match.find(w=>w.id===id);return w?[w]:[];});
 }
 export function beginPlacement(tier:CourseTier,goal:GoalKey,evidence:Record<string,boolean>={},firstLevel:FirstLevelVariant="control"):CoursePlacement{
- return {revision:COURSE_REVISION,assessmentVersion:2,firstLevelVariant:firstLevel,goal,requestedTier:tier,tier,variant:0,status:"checking",wordCheckRounds:0,evidence,checkedIds:[],mastered:[],visited:[]};
+ return {revision:COURSE_REVISION,assessmentVersion:tier>=3?3:2,firstLevelVariant:firstLevel,goal,requestedTier:tier,tier,variant:0,status:"checking",wordCheckRounds:0,evidence,checkedIds:[],mastered:[],visited:[]};
 }
 export const newItems=(course:BudgetCourse,evidence:Record<string,boolean>)=>course.budget.words.filter(w=>evidence[w.id]!==true);
 /** The teaching budget is informational; unfamiliar target words never lower placement. */
@@ -81,7 +82,7 @@ export function parseCoursePlacement(raw:unknown):CoursePlacement|undefined{
  const evidence:Record<string,boolean>={};
  if(v.evidence&&typeof v.evidence==="object")for(const [id,value] of Object.entries(v.evidence).slice(0,200))if(/^[\u3400-\u9fff]{1,24}$/.test(id)&&typeof value==="boolean")evidence[id]=value;
  // Reassess old placements with the new rules; retain explicit familiarity answers.
- if(v.assessmentVersion!==2){const p=beginPlacement(v.requestedTier,v.goal as GoalKey,evidence,firstLevelVariant(v.firstLevelVariant));p.checkedIds=Object.keys(evidence);return placeCourse(p);}
+ if(v.assessmentVersion!==(Number(v.requestedTier)>=3?3:2)){const p=beginPlacement(v.requestedTier,v.goal as GoalKey,evidence,firstLevelVariant(v.firstLevelVariant));p.checkedIds=Object.keys(evidence);return placeCourse(p);}
  const checkedIds=Array.isArray(v.checkedIds)?Array.from(new Set(v.checkedIds.filter((id):id is string=>typeof id==="string"&&typeof evidence[id]==="boolean"))).slice(0,200):[];
  const mastered=Array.isArray(v.mastered)?v.mastered.filter(validTier):[];
  const visited=Array.isArray(v.visited)?v.visited.filter((id):id is string=>typeof id==="string"&&/^[1-6]:[01]$/.test(id)).slice(0,12):[];

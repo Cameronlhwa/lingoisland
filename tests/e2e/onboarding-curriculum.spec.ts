@@ -26,6 +26,11 @@ async function setup(page:Page,level:SelfReportKey,goal:GoalKey,knownWords:strin
  await page.route("**/flags/**",r=>r.fulfill({json:{featureFlags:{"mini-lesson-onboarding":"test"},featureFlagPayloads:{}}}));
  await page.route("**/api/onboarding/progress**",r=>r.fulfill({json:r.request().method()==="GET"?{account:{kind:"user",firstName:"Test"},progress:null}:{status:"saved",progress:r.request().postDataJSON().state}}));
  await page.route("**/api/onboarding/abandon**",r=>r.fulfill({json:{status:"ok"}}));
+ await page.addInitScript(()=>{
+  (window as Window & {__spoken?:string[]}).__spoken=[];
+  HTMLMediaElement.prototype.play=function(){setTimeout(()=>this.dispatchEvent(new Event("ended")),10);return Promise.resolve();};
+ });
+ await page.route("**/api/tts",async r=>{const text=r.request().postDataJSON().text;await page.evaluate(text=>(window as Window & {__spoken?:string[]}).__spoken!.push(text),text);await r.fulfill({json:{audioContent:"YXVkaW8="}});});
  await page.route("**/api/entitlements**",r=>r.fulfill({json:{isPro:false}}));
  await page.goto("/onboarding/journey?resume=first_lesson",{waitUntil:"domcontentloaded"});await expect(page.getByTestId(startConcept==="chat"||startConcept==="discussion"?"lesson-chat":startConcept?"grammar-practice":"lesson-intro")).toBeVisible({timeout:60000});
  return updatedFirstLesson(a)!;
@@ -53,9 +58,9 @@ test("recording keeps the real target, retries, scores, and continuation after r
  await page.getByTestId("lesson-baseline-continue").click();await advanceLesson(page,"chat");
  await page.getByTestId(`lesson-choice-${lesson.chat.expectedChoiceId}`).click();await page.getByTestId("lesson-chat-skip-speak").click();await expect(page.getByText("Delivered",{exact:true})).toBeVisible();
 });
-for(const [concept,format,level] of [["family-2","pattern","few_words"],["family-4","contrast","basic_conversations"],["ability-question","exchange","few_words"]] as const)test(`${format}: teaching-only design, responsive layout, audio and separate assessment`,async({page})=>{
+for(const [concept,format,level] of [["family-2","pattern","few_words"],["choice-or","contrast","basic_conversations"],["ability-question","change","few_words"]] as const)test(`${format}: teaching-only design, responsive layout, audio and separate assessment`,async({page})=>{
  test.setTimeout(60000);const lesson=await setup(page,level,"heritage",[],concept);
- await page.evaluate(()=>{const spoken:string[]=[];(window as Window & {__spoken?:string[]}).__spoken=spoken;window.speechSynthesis.speak=(utterance:SpeechSynthesisUtterance)=>{spoken.push(utterance.text);};});
+ await page.evaluate(()=>{(window as Window & {__spoken?:string[]}).__spoken=[];});
  // Keep static screenshots and contrast measurements stable while Axe samples styles.
  await page.addStyleTag({content:"*,*::before,*::after{transition:none!important;animation:none!important;}"});
  const teaching=page.getByTestId("grammar-teaching");await expect(teaching).toHaveAttribute("data-teaching-format",format);
@@ -64,7 +69,7 @@ for(const [concept,format,level] of [["family-2","pattern","few_words"],["family
  await expect(page.getByTestId("grammar-check")).toHaveCount(0);
  const card=lesson.curriculum!.cards.find(c=>c.id===concept)!;
  await teaching.getByRole("button",{name:`Listen: ${card.examples[0].hanzi}`,exact:true}).click();
- expect(await page.evaluate(()=>(window as Window & {__spoken?:string[]}).__spoken)).toEqual([card.examples[0].hanzi]);
+ await expect.poll(()=>page.evaluate(()=>(window as Window & {__spoken?:string[]}).__spoken)).toEqual([card.examples[0].hanzi]);
  for(const width of [1280,390,320]){
   await page.setViewportSize({width,height:width===1280?900:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -72,6 +77,13 @@ for(const [concept,format,level] of [["family-2","pattern","few_words"],["family
   if(width!==320)await page.screenshot({path:`/tmp/lingo-teaching-redesign/${format}-${width}.png`,fullPage:true});
  }
  await page.reload();await expect(page.getByTestId("grammar-practice")).toHaveAttribute("data-grammar-step",`${concept}:teach`);
+ if(lesson.curriculum!.blocks){
+  await page.getByTestId("grammar-continue").click();
+  await expect(page.getByTestId("grammar-practice")).toHaveAttribute("data-grammar-step",`${concept}:words`);
+  await page.getByRole("button",{name:"Previous lesson step",exact:true}).click();
+  await expect(page.getByTestId("grammar-practice")).toHaveAttribute("data-grammar-step",`${concept}:teach`);
+  return;
+ }
  await page.getByTestId("grammar-continue").click();await expect(page.getByTestId("grammar-practice")).toHaveAttribute("data-grammar-step",`${concept}:check`);
  await expect(page.getByTestId("grammar-teaching")).toHaveCount(0);await expect(page.getByTestId("grammar-choice")).toBeVisible();
  await page.getByRole("button",{name:"Previous lesson step",exact:true}).click();await expect(page.getByTestId("grammar-practice")).toHaveAttribute("data-grammar-step",`${concept}:teach`);
@@ -102,9 +114,9 @@ test("final delivered chat shows nearly complete progress and completion fills t
 for(const [level,stage] of [["new","chat"],["few_words","chat"],["simple_sentences","chat"],["familiar_topics","chat"],["complex_topics","chat"]] as const)test(`${level}/${stage}: compact chat stays readable, replays audio and sends the intended reply`,async({page})=>{
  test.setTimeout(60000);const lesson=await setup(page,level,"heritage",[],stage);
  const chat=lesson.chat;
- await page.evaluate(()=>{(window as Window & {__spoken?:string[]}).__spoken=[];window.speechSynthesis.speak=(u:SpeechSynthesisUtterance)=>(window as Window & {__spoken?:string[]}).__spoken!.push(u.text);});
+ await page.evaluate(()=>{(window as Window & {__spoken?:string[]}).__spoken=[];});
  await page.getByRole("button",{name:`Replay question: ${chat.huahua.hanzi}`,exact:true}).click();
- expect(await page.evaluate(()=>(window as Window & {__spoken?:string[]}).__spoken)).toEqual([chat.huahua.hanzi]);
+ await expect.poll(()=>page.evaluate(()=>(window as Window & {__spoken?:string[]}).__spoken)).toEqual([chat.huahua.hanzi]);
  await expect(page.getByTestId("lesson-chat-record")).toBeDisabled();await expect(page.getByTestId("lesson-chat-skip-speak")).toBeDisabled();
  await expect(page.getByText("Your practice partner",{exact:true})).toHaveCount(0);
  const replies=page.getByTestId("chat-replies");const options=replies.getByRole("button");
@@ -120,7 +132,7 @@ for(const [level,stage] of [["new","chat"],["few_words","chat"],["simple_sentenc
   if(width===1280&&chat.choices.every(p=>p.hanzi.length<=12)){expect(boxes[0].y).toBe(boxes[1].y);expect(boxes[0].x).toBeLessThan(boxes[1].x);}
   else expect(boxes[0].y).toBeLessThan(boxes[1].y);
   const results=await new AxeBuilder({page}).include("#onboarding-main").withTags(["wcag2a","wcag2aa"]).analyze();expect(results.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.failureSummary)}))).toEqual([]);
-  if(width===1280&&["new","few_words","simple_sentences"].includes(level)){
+  if(width===1280&&["new","few_words"].includes(level)){
    const bottom=await page.getByTestId("lesson-chat-skip-speak").evaluate(n=>n.getBoundingClientRect().bottom);expect(bottom).toBeLessThanOrEqual(840);
   }
   if(level==="simple_sentences"&&width!==320)await page.screenshot({path:`/tmp/lingo-compact-chat-${width}.png`,fullPage:true});

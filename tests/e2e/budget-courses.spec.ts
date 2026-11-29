@@ -39,8 +39,8 @@ for(const tier of [1,2,3,4,5,6] as CourseTier[])test(`budget course ${tier} keep
 });
 test("three sampled targets and foundational gaps decide placement independently",async({page})=>{
  await setup(page,4);const course=makeBudgetCourse(4,"heritage");
- await expect(page.locator('[data-testid^="known-word-"]')).toHaveCount(9);
- for(const id of course.budget.topicIds)await expect(page.getByTestId(`known-word-${id}`)).toHaveCount(0);
+ await expect(page.locator('[data-testid^="known-word-"]')).toHaveCount(8);
+ for(const id of course.budget.topicIds)await expect(page.getByTestId(`known-word-${id}`)).toBeVisible();
  for(const id of placementFoundationIds(course))await page.getByTestId(`known-word-${id}`).click();
  await page.getByTestId("course-placement-continue").click();
  await expect(page.getByTestId("first-lesson")).toHaveAttribute("data-lesson-id",course.id);
@@ -54,13 +54,13 @@ test("known sample opens grammar checks immediately; passing advances one level"
  for(const id of ["我","我们","也","因为","什么","自己"]){if(placementFoundationIds(course).includes(id))await expect(page.getByTestId(`known-word-${id}`)).toHaveCount(0);}
  await page.reload();await expect(page.getByTestId("course-placement")).toHaveAttribute("data-course-tier","5");
 });
-test("missing most foundations checks only unseen words one level down",async({page})=>{
+test("unfamiliar topic words retain the assigned upper level",async({page})=>{
  await setup(page,4);const course=makeBudgetCourse(4,"heritage");
- for(const id of placementTargetIds(course))await page.getByTestId(`known-word-${id}`).click();
+ await page.getByTestId("vocabulary-know-none").click();
  await page.getByTestId("course-placement-continue").click();
- await expect(page.getByTestId("course-placement")).toHaveAttribute("data-course-tier","3");
- await expect(page.getByTestId("known-word-能")).toBeVisible();
+ await expect(page.getByTestId("first-lesson")).toHaveAttribute("data-lesson-id",course.id);
+
  const p=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).answers.firstLesson.coursePlacement,LOCAL_STORAGE_KEY);
  for(const id of placementFoundationIds(course))expect(p.evidence[id]).toBe(false);
- await page.reload();await expect(page.getByTestId("course-placement")).toHaveAttribute("data-course-tier","3");
+ await page.reload();await expect(page.getByTestId("first-lesson")).toHaveAttribute("data-lesson-id",course.id);
 });

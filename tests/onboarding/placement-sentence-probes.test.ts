@@ -19,7 +19,7 @@ for(const tier of [1,2,3,4,5,6] as CourseTier[])test(`level ${tier}: every topic
  }
 });
 test("ability checks distinguish positive and negative sentences using the same action",()=>{
- for(const tier of [2,3] as CourseTier[]){
+ for(const tier of [2] as CourseTier[]){
   const [positive,negative]=makeBudgetCourse(tier,"work").budget.probes;
   assert.match(positive.choices.find(c=>c.id!==positive.correct)!.hanzi,/不/);
   assert.match(negative.choices.find(c=>c.id===negative.correct)!.hanzi,/不/);

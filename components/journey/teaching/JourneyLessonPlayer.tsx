@@ -1,4 +1,5 @@
 "use client";
+import { playTextToSpeech, stopTextToSpeech } from "@/lib/utils/tts";
 
 import { useEffect, useRef, useState } from "react";
 import JourneyConversation from "./JourneyConversation";
@@ -56,12 +57,8 @@ function Speaking({ islandId, lesson, onComplete }: { islandId: string; lesson: 
       <p className="text-sm">Can’t record right now? Listen and practise quietly.</p>
       <TextButton disabled={busy || starting} onClick={() => {
         setError(""); setListened(false);
-        if (!("speechSynthesis" in window)) { setError("Audio isn’t available on this device. Save and return when you can practise."); return; }
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(lesson.speaking.hanzi); utterance.lang = "zh-CN"; utterance.rate = 0.8;
-        utterance.onend = () => setListened(true);
-        utterance.onerror = () => setError("Audio couldn’t play. Try listening again.");
-        window.speechSynthesis.speak(utterance);
+        void playTextToSpeech(lesson.speaking.hanzi, 0.8, () => setListened(true))
+          .catch(() => setError("Audio couldn’t play. Try listening again."));
       }}>Listen to the sentence</TextButton>
       {listened && <PrimaryButton disabled={busy} onClick={() => onComplete("listening")}>Continue with listening practice</PrimaryButton>}
     </div>}
@@ -101,7 +98,7 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
   const prepareRunning = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (draftTimer.current) clearTimeout(draftTimer.current); window.speechSynthesis?.cancel(); }; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (draftTimer.current) clearTimeout(draftTimer.current); stopTextToSpeech(); }; }, []);
 
   const prepare = async () => {
     if (prepareRunning.current) return;

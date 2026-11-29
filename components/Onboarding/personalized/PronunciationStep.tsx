@@ -1,4 +1,5 @@
 "use client";
+import { playTextToSpeech } from "@/lib/utils/tts";
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, RotateCcw, Square, Volume2 } from "lucide-react";
@@ -36,7 +37,7 @@ export function PronunciationStep({
   const [status, setStatus] = useState("");
   const handleRef = useRef<PcmRecorderHandle | null>(null);
   const timerRef = useRef<number | null>(null);
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const canSpeak = typeof window !== "undefined";
   const word = words[index];
 
   useEffect(
@@ -67,12 +68,7 @@ export function PronunciationStep({
   };
 
   const hear = () => {
-    if (!canSpeak) return;
-    const utterance = new SpeechSynthesisUtterance(word.hanzi);
-    utterance.lang = "zh-CN";
-    utterance.rate = 0.8;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    void playTextToSpeech(word.hanzi, 0.8).catch(() => setStatus("Audio couldn’t play. Try listening again."));
   };
 
   const submit = async (audio: Blob) => {

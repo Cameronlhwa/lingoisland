@@ -1,0 +1,15 @@
+.task { margin-bottom: 14px; }
+.task .panel { padding: 12px; border-radius: 20px; }
+.task .dialogue { display: flex; align-items: flex-end; gap: 10px; }
+.task .avatar { width: 64px; height: 76px; margin: 0; }
+.task .bubble { padding: 14px 16px; border-radius: 20px; }
+.task .bubble::before { top: auto; bottom: 18px; left: -6px; }
+.task .question { font-size: 18px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.guidance, .pattern { margin-top: 12px; font-size: 13px; line-height: 1.6; color: #4f6e83; }
+.pattern strong { color: #5f3119; font-weight: 600; }
+.answer { min-height: 104px; }
+@media (max-width: 639px) {
+ .task .avatar { width: 48px; height: 64px; }
+ .task .bubble { padding: 12px; border-radius: 19px; }
+ .task .question { font-size: 16px; }
+}

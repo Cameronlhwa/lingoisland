@@ -1,3 +1,4 @@
+import { stagedBudgetLesson } from "./stagedLessons";
 import { likesFirstLesson } from "./likesFirstLesson";
 import { placementSentenceProbes } from "./placementSentenceProbes";
 import { advancedFirstLesson } from "./advancedCurriculum";
@@ -88,6 +89,7 @@ function withFoundations(input:AuthoredLesson & {budget:Omit<BudgetCourse["budge
 }
 export function makeBudgetCourse(tier: CourseTier, goal: GoalKey, variant = 0, profile?: OnboardingAnswers): BudgetCourse {
  variant = variant === 1 ? 1 : 0;
+ if (tier >= 3) return stagedBudgetLesson(tier as 3|4|5|6, goal, variant, profile);
  if(tier === 1 && profile?.firstLevelVariant === "test") {
   const lesson = likesFirstLesson(goal, variant);
   return withFoundations({...lesson, budget: {revision: COURSE_REVISION, tier, variant, goal,

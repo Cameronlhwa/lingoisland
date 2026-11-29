@@ -10,6 +10,7 @@ const audioCache = new Map<string, string>()
 
 // Track currently playing audio
 let currentAudio: HTMLAudioElement | null = null
+let playbackId = 0
 
 /**
  * Generate cache key for audio
@@ -27,12 +28,14 @@ function getCacheKey(text: string, rate: number): string {
 export async function playTextToSpeech(
   text: string,
   rate: number = 1.0,
+  onEnded?: () => void,
 ): Promise<void> {
   if (!text) {
     console.warn('playTextToSpeech: No text provided')
     return
   }
 
+  const id = ++playbackId
   try {
     stopCelebrationSound();
     // Stop any currently playing audio
@@ -70,19 +73,22 @@ export async function playTextToSpeech(
       audioCache.set(cacheKey, audioUrl)
     }
 
+    if (id !== playbackId) return
+
     // Play audio
     const audio = new Audio(audioUrl)
     currentAudio = audio
-
-    await audio.play()
 
     // Clean up when audio finishes
     audio.onended = () => {
       if (currentAudio === audio) {
         currentAudio = null
+        onEnded?.()
       }
     }
+    await audio.play()
   } catch (error) {
+    if (id !== playbackId) return
     console.error('Error playing text-to-speech:', error)
     throw error
   }
@@ -92,6 +98,7 @@ export async function playTextToSpeech(
  * Stop any currently playing audio
  */
 export function stopTextToSpeech(): void {
+  playbackId++
   if (currentAudio) {
     currentAudio.pause()
     currentAudio.currentTime = 0

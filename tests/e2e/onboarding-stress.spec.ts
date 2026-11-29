@@ -1,3 +1,4 @@
+import {initialState,stepsFor} from "../../lib/onboarding/personalized/flow";
 import { mockMiniLessonFlag } from "./helpers/onboardingExperiment";
 import { finishFirstLesson, advanceLesson } from "./helpers/firstLesson";
 import { readFileSync } from "node:fs";
@@ -283,6 +284,20 @@ async function toPaywall(page: Page, press?: Press) {
   await expect(paywallCta(page)).toBeEnabled();
 }
 
+/** Start with a valid completed onboarding draft so email tests target the paywall itself. */
+async function toEmailPaywall(page:Page){
+ const state=initialState(new Date(),"test"),a=state.answers;
+ a.goal.primary="work";a.interests.keys=["meetings"];a.level.selfReport="few_words";a.experience.key="under_6_months";
+ a.vocabBasic={shownIds:["wo","ni"],selectedIds:[],noneKnown:true};a.vocabAdvanced={shownIds:[],selectedIds:[],noneKnown:false,skipped:true};
+ a.usingPain={keys:["want_to_improve"],timing:"ongoing",upcomingText:null};a.learningPain={keys:["not_relevant"],hesitations:["dont_know_where_start"]};a.availability={minutes:"10",days:"5",session:null};
+ a.firstLesson={...a.firstLesson,phase:"complete",completedAt:state.updatedAt,xpAwarded:["meaning","build","speaking","exchange"]};
+ a.commitment={name:"Test",committedAt:state.updatedAt};
+ for(const step of stepsFor(a,true)){if(step==="paywall")break;state.events[step]={completed_at:state.updatedAt};}
+ await page.addInitScript(({state,key})=>localStorage.setItem(key,JSON.stringify(state)),{state,key:LOCAL_KEY});
+ await page.goto("/onboarding/journey?resume=paywall");
+ await expect(paywallCta(page)).toBeVisible();
+}
+
 /** Real mouse clicks at the button's position, like an impatient person tapping. */
 async function tapBurst(page: Page, target: Locator, times: number, gapMs: number) {
   const box = await target.boundingBox();
@@ -419,16 +434,49 @@ for (const viewport of VIEWPORTS) {
       expect(mocks.pageErrors).toEqual([]);
     });
 
-    test("a guest's 'Not now' keeps going when saving the email fails", async ({ page }) => {
+    test("a guest's 'Not now' retains their email on failure and can retry", async ({ page }) => {
       await setup(page, { saveEmail: "abort" });
-      await toPaywall(page);
+      await toEmailPaywall(page);
       await page.getByRole("button", { name: "Not now" }).filter({ visible: true }).first().click();
       await expect(page.getByTestId("hold-plan")).toBeVisible();
       await page.getByTestId("hold-plan-save").click();
       await expect(page.getByText("Enter an email like name@example.com")).toBeVisible();
       await page.getByLabel("Email").fill("learner@example.com");
       await page.getByTestId("hold-plan-save").click();
+      await expect(page.getByText("We couldn’t save your email. Please try again.")).toBeVisible();
+      await expect(page.getByLabel("Email",{exact:true})).toHaveValue("learner@example.com");
+      await expect(page.getByTestId("hold-plan-save")).toBeEnabled();
+      expect(new URL(page.url()).pathname).toBe("/onboarding/journey");
+      await page.route("**/api/onboarding/save-email",route=>json(route,{ok:true}));
+      await page.getByTestId("hold-plan-save").click();
       await page.waitForURL((url) => url.pathname === "/", { timeout: 15_000 });
+    });
+    test("Not now saves exactly once and waits for acknowledgment before leaving",async({page})=>{
+      await setup(page);await toEmailPaywall(page);
+      await page.getByRole("button",{name:"Not now",exact:true}).filter({visible:true}).first().click();
+      let acknowledge!:()=>void;const captured:Record<string,unknown>[]=[];
+      await page.route("**/api/onboarding/save-email",async route=>{
+        captured.push(route.request().postDataJSON());
+        await new Promise<void>(resolve=>{acknowledge=resolve;});
+        await json(route,{ok:true});
+      });
+      await page.getByLabel("Email",{exact:true}).fill(" Learner@Example.com ");
+      await page.getByLabel("Email",{exact:true}).press("Enter");
+      await expect(page.getByTestId("hold-plan-save")).toHaveText("Saving…");
+      await expect(page.getByTestId("hold-plan-save")).toBeDisabled();
+      expect(new URL(page.url()).pathname).toBe("/onboarding/journey");
+      await expect.poll(()=>captured.length).toBe(1);
+      expect(captured[0].email).toBe("Learner@Example.com");expect(captured[0].topic).toMatch(/^hold_plan: /);
+      acknowledge();await page.waitForURL(url=>url.pathname==="/");expect(captured).toHaveLength(1);
+    });
+    test("Not now refuses a false-success response and lets the learner correct their email",async({page})=>{
+      await setup(page,{saveEmail:{status:200,body:{ok:false}}});await toEmailPaywall(page);
+      await page.getByRole("button",{name:"Not now",exact:true}).filter({visible:true}).first().click();
+      await page.getByLabel("Email",{exact:true}).fill("learner@example.com");await page.getByTestId("hold-plan-save").click();
+      await expect(page.getByText("We couldn’t save your email. Please try again.")).toBeVisible();
+      await page.getByLabel("Email",{exact:true}).fill("corrected@example.com");
+      await expect(page.getByText("We couldn’t save your email. Please try again.")).toHaveCount(0);
+      await page.getByTestId("hold-plan-skip").click();await expect(page.getByTestId("hold-plan")).toHaveCount(0);
     });
   });
 }

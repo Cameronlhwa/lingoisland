@@ -1,4 +1,5 @@
 "use client";
+import { playTextToSpeech, stopTextToSpeech } from "@/lib/utils/tts";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export default function PronunciationPreview({ onClose }: { onClose: () => void 
 
   useEffect(() => {
     mounted.current = true;
-    setCanListen("speechSynthesis" in window);
+    setCanListen(true);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.current?.showModal();
@@ -37,7 +38,7 @@ export default function PronunciationPreview({ onClose }: { onClose: () => void 
       if (timer.current) window.clearTimeout(timer.current);
       request.current?.abort();
       if (recorder.current) { abortPcmRecording(recorder.current); recorder.current = null; }
-      window.speechSynthesis?.cancel();
+      stopTextToSpeech();
     };
   }, []);
   useEffect(() => { if (phase === "test" || phase === "result") heading.current?.focus(); }, [phase]);
@@ -49,11 +50,9 @@ export default function PronunciationPreview({ onClose }: { onClose: () => void 
 
   const hear = () => {
     setError("");
-    if (!canListen) { setError("Example audio is unavailable in this browser. You can still use the pinyin below."); return; }
-    const utterance = new SpeechSynthesisUtterance(PREVIEW_SENTENCE);
-    utterance.lang = "zh-CN"; utterance.rate = 0.75;
-    utterance.onerror = (event) => { if (mounted.current && event.error !== "canceled" && event.error !== "interrupted") setError("The example audio could not play. Try again or use the pinyin."); };
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+    void playTextToSpeech(PREVIEW_SENTENCE, 0.75).catch(() => {
+      if (mounted.current) setError("The example audio could not play. Try again or use the pinyin.");
+    });
   };
 
   const submit = async (audio: Blob) => {
@@ -93,7 +92,7 @@ export default function PronunciationPreview({ onClose }: { onClose: () => void 
   const record = async () => {
     if (busy.current) return;
     busy.current = true; setError(""); setPhase("starting");
-    window.speechSynthesis?.cancel();
+    stopTextToSpeech();
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
       const handle = await startPcmRecording();

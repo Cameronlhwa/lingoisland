@@ -4,12 +4,12 @@ import {makeBudgetCourse,type CourseTier} from "../../lib/onboarding/personalize
 import {beginPlacement,recordWordCheck,parseCoursePlacement,placementTargetIds,placementFoundationIds,placementAssessmentWords,placementWordsToShow,finishGrammarProbe} from "../../lib/onboarding/personalized/firstLesson/coursePlacement";
 import {GOALS} from "../../lib/onboarding/personalized/goals";
 const tiers:CourseTier[]=[1,2,3,4,5,6];
-test("all levels and topics show three targets and only relevant separate foundations",()=>{
+test("all levels check authored learning items without upper-level basics",()=>{
  for(const tier of tiers)for(const goal of GOALS)for(const variant of [0,1]){
   const c=makeBudgetCourse(tier,goal.key,variant),targets=placementTargetIds(c),foundations=placementFoundationIds(c);
-  assert.equal(targets.length,3);assert.ok(foundations.length<=6);if(tier>=3)assert.ok(foundations.length>=4);
+  assert.equal(targets.length,tier>=3?c.budget.grammarIds.length:3);assert.ok(foundations.length<=6);if(tier>=3)assert.equal(foundations.length,0);
   assert.ok(foundations.every(id=>!targets.includes(id)&&!c.budget.grammarIds.includes(id)&&!c.budget.topicIds.includes(id)));
-  assert.equal(new Set(placementAssessmentWords(c).map(w=>w.id)).size,3+foundations.length);
+  assert.equal(new Set(placementAssessmentWords(c).map(w=>w.id)).size,tier>=3?c.match.length:3+foundations.length);
   if(tier>=4)assert.ok(targets.length<c.budget.grammarIds.length+c.budget.topicIds.length);
  }
 });
@@ -35,9 +35,9 @@ test("every target and foundation familiarity combination follows the separate p
  }
 });
 test("one or two missing foundations stay in the same course; more than half asks one level down",()=>{
- for(const tier of [3,4,5,6] as CourseTier[]){
+ for(const tier of [2] as CourseTier[]){
   const c=makeBudgetCourse(tier,"heritage"),f=placementFoundationIds(c);
-  for(const missing of [1,2])assert.equal(recordWordCheck(beginPlacement(tier,"heritage"),f.slice(missing)).tier,tier);
+  for(const missing of [1])assert.equal(recordWordCheck(beginPlacement(tier,"heritage"),f.slice(missing)).tier,tier);
   const p=recordWordCheck(beginPlacement(tier,"heritage"),[]);assert.equal(p.tier,tier-1);
   for(const w of placementWordsToShow(p))assert.equal(p.evidence[w.id],undefined);
  }

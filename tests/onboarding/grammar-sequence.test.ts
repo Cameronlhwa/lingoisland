@@ -43,10 +43,10 @@ test("stable checkpoints survive parsing and old or removed checkpoints restart 
   assert.equal(grammarStepIndex(steps, "removed:teach"), 0);
   assert.equal(parseFirstLesson({ grammarStepId: "<script>" }).grammarStepId, undefined);
 });
-test("third-level supporting words are confirmed rather than expanding the teaching target", () => {
+test("third level teaches 能 with before/after without checking assumed basics", () => {
  const a=initialState(new Date(),"test").answers;a.level.selfReport="simple_sentences";a.goal.primary="travel";
  const lesson=updatedFirstLesson(a)!;
- for(const word of ["我","你","不","吗","能"])assert.ok(lesson.match.some(w=>w.id===word));
- for(const word of ["说","中文","今天","现在","会"])assert.ok(!lesson.match.some(w=>w.id===word));
- assert.equal(lesson.curriculum!.cards.length,1);
+ for(const word of ["能","以前","以后"])assert.ok(lesson.match.some(w=>w.id===word));
+ for(const word of ["我","你","不","吗","会","可以","才能"])assert.ok(!lesson.match.some(w=>w.id===word));
+ assert.equal(lesson.curriculum!.cards.length,2);
 });

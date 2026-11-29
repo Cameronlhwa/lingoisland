@@ -11,7 +11,15 @@ const sentence = (hanzi: string, meaning: string): LessonPhrase => ({
 export function placementSentenceProbes(lesson: AuthoredLesson, tier: number): Probe[] {
   const build = lesson.build.result, transfer = lesson.transferBuild.result;
   let pairs: [LessonPhrase, LessonPhrase][];
-  if (tier === 1 && lesson.id.startsWith("likes-v1-")) {
+  if (lesson.curriculum?.blocks) {
+    const examples: Record<number, [string,string,string,string][]> = {
+      3: [["我今天能去。", "I can go today.", "我今天不能去。", "I cannot go today."], ["我吃饭以后能去。", "I can go after I eat.", "我吃饭以前能去。", "I can go before I eat."]],
+      4: [["你想喝茶还是水？", "Would you like tea or water?", "我想喝茶或者水。", "I would like tea or water."], ["这个比那个更好。", "This one is better than that one.", "那个比这个更好。", "That one is better than this one."]],
+      5: [["除了茶以外，我还喜欢水。", "Besides tea, I also like water.", "我只喜欢茶。", "I only like tea."], ["这个很好，而且不贵。", "This is good, and it is not expensive.", "这个很好，但是很贵。", "This is good, but it is expensive."]],
+      6: [["在我看来，这很重要。", "In my view, this matters.", "在小林看来，这很重要。", "In Xiaolin's view, this matters."], ["一方面，这很方便；另一方面，这也很贵。", "On one hand, this is convenient; on the other, it is expensive.", "一方面，这很方便。", "On one hand, this is convenient."]],
+    };
+    pairs = examples[tier].map(([a,b,c,d]) => [sentence(a,b), sentence(c,d)]);
+  } else if (tier === 1 && lesson.id.startsWith("likes-v1-")) {
     pairs = [[build, transfer], [transfer, sentence(transfer.hanzi.replace("吗", "").replace("？", "。"), "The statement, not a question")]];
   } else if (tier === 1) {
     pairs = [[build, transfer], [sentence("大家好！", "Hello, everyone!"), sentence("你好！", "Hello!")]];

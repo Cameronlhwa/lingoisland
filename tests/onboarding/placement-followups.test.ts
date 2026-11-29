@@ -9,7 +9,7 @@ test("draft selections stay visible until the screen is submitted",()=>{
  assert.deepEqual(placementWordsToShow({...p,evidence:{"会":true,"不":false}}),words);
 });
 test("follow-ups after moving down only show unseen words and retain positive and negative answers after reload",()=>{
- for(const tier of [2,3,4,5,6] as CourseTier[])for(const goal of GOALS){
+ for(const tier of [2] as CourseTier[])for(const goal of GOALS){
   const p=recordWordCheck(beginPlacement(tier,goal.key),[]);
   const shown=placementAssessmentWords(makeBudgetCourse(tier,goal.key)).map(w=>w.id);
   assert.ok(placementWordsToShow(p).every(w=>!shown.includes(w.id)));
@@ -28,7 +28,7 @@ test("a grammar-driven level increase asks only unseen words",()=>{
 test("old saved placements restart with sampled rules while preserving explicit evidence",()=>{
  const c=makeBudgetCourse(4,"heritage"),evidence=Object.fromEntries(c.match.map(w=>[w.id,placementFoundationIds(c).includes(w.id)]));
  const p=parseCoursePlacement({revision:"budget-v1",requestedTier:4,tier:1,variant:0,goal:"heritage",status:"ready",evidence,mastered:[],visited:["4:0","1:0"]})!;
- assert.equal(p.assessmentVersion,2);assert.equal(p.tier,4);assert.equal(p.status,"ready");assert.deepEqual(p.evidence,evidence);
+ assert.equal(p.assessmentVersion,3);assert.equal(p.tier,4);assert.equal(p.status,"ready");assert.deepEqual(p.evidence,evidence);
 });
 
 test("promotion never falls back to a grammar pattern already passed",()=>{
@@ -64,5 +64,12 @@ test("placement finishes after at most two word-check rounds across goals and le
 });
 test("saved placements already beyond two rounds proceed without another word screen",()=>{
  const p=parseCoursePlacement({...beginPlacement(6,"heritage"),tier:3,visited:["6:0","5:0","4:0"],wordCheckRounds:undefined})!;
- assert.equal(p.status,"ready");assert.equal(p.tier,1);
+ assert.equal(p.status,"ready");assert.equal(p.tier,3);
+});
+
+test("an old upper-level demotion is reassessed at the requested tier with explicit answers preserved",()=>{
+ const p=parseCoursePlacement({...beginPlacement(5,"heritage"),assessmentVersion:2,tier:1,status:"ready",wordCheckRounds:2,evidence:{"我":false,"中秋节":true}})!;
+ assert.equal(p.tier,5);assert.equal(p.assessmentVersion,3);assert.equal(p.status,"checking");
+ assert.equal(p.evidence["我"],false);assert.equal(p.evidence["中秋节"],true);
+ assert.ok(placementWordsToShow(p).every(w=>w.id!=="我"));
 });
