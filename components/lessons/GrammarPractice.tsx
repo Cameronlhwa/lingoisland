@@ -41,8 +41,9 @@ function Question({ practice, onComplete, onMistake, onUnavailable, onAnswer }: 
   </div>;
 }
 
-export function GrammarPractice({ curriculum, writingContext, onComplete, onMistake, onUnavailable, initialStepId, onProgress, knownWordIds = [], vocabularySteps = {}, onVocabularyProgress, responses = {}, onResponse, onEvidence }: {
+export function GrammarPractice({ ensureSession, curriculum, writingContext, onComplete, onMistake, onUnavailable, initialStepId, onProgress, knownWordIds = [], vocabularySteps = {}, onVocabularyProgress, responses = {}, onResponse, onEvidence }: {
   curriculum: Curriculum;
+  ensureSession?:()=>Promise<boolean>;
   knownWordIds?: string[];
   vocabularySteps?: FirstLessonProgress["vocabularySteps"];
   onVocabularyProgress?: (stepId: string, value: {index: number; testing: boolean}) => void;
@@ -80,7 +81,7 @@ export function GrammarPractice({ curriculum, writingContext, onComplete, onMist
         onSave={patch=>onVocabularyProgress?.(step.id,{index:patch.vocabularyIndex??vocabularySteps[step.id]?.index??0,testing:patch.vocabularyTesting??vocabularySteps[step.id]?.testing??false})}
         onComplete={advance} onMistake={onMistake} onUnavailable={onUnavailable}/>
     </div> : step.practice.kind === "reading" ? <PrimaryButton mobileSticky data-testid="reading-continue" onClick={advance}>Continue to the questions</PrimaryButton>
-      : step.practice.kind === "writing" ? <WritingExercise key={step.id} practice={step.practice} context={writingContext} stepId={step.id} value={responses[step.id] ?? ""} onChange={text => onResponse(step.id,text)} onComplete={advance} onMistake={onMistake} onUnavailable={onUnavailable}/>
+      : step.practice.kind === "writing" ? <WritingExercise ensureSession={ensureSession} key={step.id} practice={step.practice} context={writingContext} stepId={step.id} dragValue={responses[`${step.id}:drag`]??""} onDragChange={text=>onResponse(`${step.id}:drag`,text)} warmupValue={responses[`${step.id}:warmup`] ?? ""} onWarmupChange={text=>onResponse(`${step.id}:warmup`,text)} value={responses[step.id] ?? ""} onChange={text => onResponse(step.id,text)} onComplete={advance} onMistake={onMistake} onUnavailable={onUnavailable}/>
       : step.practice.kind === "build" ? <BuildSentence onAnswer={answer => onEvidence?.(step.id, answer)} key={step.id} prompt={step.practice.build} onComplete={advance} onMistake={onMistake} onUnavailable={onUnavailable}/>
       : <Question onAnswer={answer => onEvidence?.(step.id, answer)} key={step.id} practice={step.practice} onComplete={advance} onMistake={onMistake} onUnavailable={onUnavailable}/>}
   </div>;

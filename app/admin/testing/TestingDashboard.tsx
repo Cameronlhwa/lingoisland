@@ -13,11 +13,13 @@ export default function TestingDashboard() {
  const [ready, setReady] = useState(false);
  const [open, setOpen] = useState(false), [run, setRun] = useState(0), [error, setError] = useState("");
  const [firstLevel, setFirstLevel] = useState<"control"|"test">("control");
+ const [dragReply,setDragReply] = useState<"control"|"test">("control");
  const [goal, setGoal] = useState<GoalKey>("heritage");
  useEffect(() => {
   const savedVariant = localStorage.getItem("lingo_testing_first_level_variant") === "test" ? "test" : "control";
   setFirstLevel(savedVariant);
-  const savedGoal = readLocalState(previewStorageKey(savedVariant))?.answers.goal.primary;
+  setDragReply(localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control");
+  const savedGoal = readLocalState(previewStorageKey(savedVariant,localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control"))?.answers.goal.primary;
   if (savedGoal) setGoal(savedGoal);
   setReady(true);
  }, []);
@@ -25,13 +27,13 @@ export default function TestingDashboard() {
   setFirstLevel(value); localStorage.setItem("lingo_testing_first_level_variant", value);
  }
  function reset() {
-  try { localStorage.removeItem(previewStorageKey(firstLevel)); setRun(n => n + 1); setOpen(true); setError(""); }
+  try { localStorage.removeItem(previewStorageKey(firstLevel,dragReply)); setRun(n => n + 1); setOpen(true); setError(""); }
   catch { setError("Could not reset this browser’s test progress."); }
  }
  function tryCourse(level: SelfReportKey, selectedVariant:"control"|"test" = firstLevel) {
   try {
    chooseVariant(selectedVariant);
-   localStorage.setItem(previewStorageKey(selectedVariant), JSON.stringify(miniCoursePreview(level, goal, new Date(), selectedVariant)));
+   localStorage.setItem(previewStorageKey(selectedVariant,dragReply), JSON.stringify(miniCoursePreview(level, goal, new Date(), selectedVariant)));
    setRun(n => n + 1); setOpen(true); setError("");
   } catch { setError("Could not start the course. Allow browser storage and try again."); }
  }
@@ -45,12 +47,18 @@ export default function TestingDashboard() {
    <div className="flex items-center gap-3"><span className="hidden text-xs sm:inline" style={{ color: MUTED }}>Private preview</span><button disabled={!ready} className="flex min-h-11 items-center gap-2 text-sm font-semibold" style={{ color: GREEN }} onClick={reset}><RotateCcw size={16} aria-hidden/>Reset test run</button><button disabled={!ready} className="flex min-h-11 items-center gap-2 text-sm" style={{ color: MUTED }} onClick={() => void signOut()}><LogOut size={16} aria-hidden/>Sign out</button></div>
   </header>
   {error && <p role="alert" className="p-3 text-center">{error}</p>}
-  {open ? <PersonalizedOnboardingFlow key={`${run}:${firstLevel}`} mode="public" preview firstLevel={firstLevel}/> : <Shell wide><StepFrame title="What would you like to test?" subtitle="Jump into a mini course, or try the full onboarding." onBack={null}>
+  {open ? <PersonalizedOnboardingFlow key={`${run}:${firstLevel}:${dragReply}`} mode="public" preview firstLevel={firstLevel} dragReply={dragReply}/> : <Shell wide><StepFrame title="What would you like to test?" subtitle="Jump into a mini course, or try the full onboarding." onBack={null}>
    <section className="mb-6 rounded-2xl border p-5" style={{borderColor:CARD_BORDER}} aria-labelledby="beginner-experiment-heading">
     <h2 id="beginner-experiment-heading" className="text-xl font-bold">Beginner lesson A/B test</h2>
     <p className="my-2 text-sm" style={{color:MUTED}}>first-level-test · Control teaches greetings. Test teaches 喜欢 and 吗. Each version has separate preview progress.</p>
     <label className="mb-2 block text-sm font-semibold" htmlFor="beginner-variant">Version for onboarding preview</label>
     <select id="beginner-variant" data-testid="beginner-variant" disabled={!ready} value={firstLevel} onChange={e=>chooseVariant(e.target.value as "control"|"test")} className="min-h-12 w-full rounded-xl border-2 bg-white px-3" style={{borderColor:CARD_BORDER}}><option value="control">Control — greetings</option><option value="test">Test — likes and questions</option></select>
+   </section>
+   <section className="mb-6 rounded-2xl border p-5" style={{borderColor:CARD_BORDER}}>
+    <h2 className="text-xl font-bold">Higher-level reply A/B test</h2>
+    <p className="my-2 text-sm" style={{color:MUTED}}>drag-and-drop-for-higher-levels · Applies to every typed lesson question. Each version saves separate preview progress.</p>
+    <label htmlFor="drag-reply-variant" className="mb-2 block text-sm font-semibold">Reply format</label>
+    <select id="drag-reply-variant" data-testid="drag-reply-variant" value={dragReply} disabled={!ready} onChange={e=>{const value=e.target.value==="test"?"test":"control";setDragReply(value);localStorage.setItem("lingo_testing_drag_reply_variant",value);}} className="min-h-12 w-full rounded-xl border-2 bg-white px-3" style={{borderColor:CARD_BORDER}}><option value="control">Control — type replies</option><option value="test">Test — drag and drop replies</option></select>
    </section>
    <section aria-labelledby="mini-courses-heading" data-testid="mini-course-picker">
     <h2 id="mini-courses-heading" className="text-xl font-bold">Try a mini course</h2>

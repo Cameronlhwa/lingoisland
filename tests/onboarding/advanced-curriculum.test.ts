@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { makeBudgetCourse } from "../../lib/onboarding/personalized/firstLesson/budgetCourseContent";
 import { grammarSteps } from "../../lib/onboarding/personalized/firstLesson/grammarSequence";
 import { reviewWriting } from "../../lib/onboarding/personalized/firstLesson/writing";
+import {isUpdatedPronunciationTarget} from "../../lib/onboarding/personalized/firstLesson/curriculum";
 import { GOALS } from "../../lib/onboarding/personalized/goals";
 import { parseFirstLesson } from "../../lib/onboarding/personalized/flow";
 import { curriculumProgress } from "../../lib/onboarding/personalized/firstLesson/lessonProgress";
@@ -14,14 +15,37 @@ for (const tier of [3,4,5,6] as const) test(`level ${tier}: all topics and varia
   assert.equal(c.blocks!.length,2);
   assert.deepEqual(steps.map(s=>s.kind==="teach"?"teach":s.practice.kind),["teach","vocabulary",tier<=4?"build":"writing","teach","vocabulary",tier===3?"build":"writing"]);
   assert.equal(new Set(steps.map(s=>s.id)).size,6);
-  assert.equal(lesson.budget.topicIds.length,4);
-  assert.equal(lesson.match.length,tier===4||tier===5?8:7);
+  const extra=tier===5&&goal.key==="heritage"?1:0;
+  assert.equal(lesson.budget.topicIds.length,4+extra);
+  if(extra) {
+   const first=c.blocks![0];
+   assert.ok(first.words.some(word=>word.hanzi==="庆祝"&&word.pinyin&&word.meaning==="celebrate"));
+   assert.equal(first.practice.kind,"writing");
+   if(first.practice.kind==="writing") {
+    assert.ok(first.practice.task!.question!.hanzi.includes("庆祝"));
+    assert.ok(first.practice.task!.words!.some(word=>word.hanzi==="庆祝"));
+   }
+  }
+  assert.equal(lesson.match.length,tier===4||tier===5?8+extra:7);
   assert.deepEqual(c.blocks!.flatMap(b=>b.words.map(w=>w.id)),lesson.budget.topicIds);
   assert.equal(lesson.budget.foundationIds!.length,0);
   for (const block of c.blocks!) {
-   assert.equal(block.words.length,2);
+   assert.equal(block.words.length,block===c.blocks![0]?2+extra:2);
    assert.ok(block.card.examples.every(e=>e.pinyin&&e.meaning));
    const task=block.practice;
+   if(task.kind==="writing" && tier>=5)assert.ok(task.warmup,`${lesson.id}: missing guided practice`);
+   if(task.kind==="writing"&&task.warmup) {
+    assert.ok(isUpdatedPronunciationTarget(task.warmup.sentence.hanzi.replace(/[，。！？、\s]/g,"")));
+    assert.equal(task.warmup.fragments.length,task.warmup.answers.length+1);
+    assert.equal(task.warmup.fragments.map((fragment,i)=>fragment+(task.warmup!.answers[i]?.hanzi??"")).join(""),task.warmup.sentence.hanzi);
+    if(goal.key==="heritage" && task.required.includes("除了")) {
+     assert.ok(task.warmup.sentence.hanzi.includes("生日"));
+     assert.notEqual(task.warmup.sentence.hanzi,task.sample.hanzi);
+     assert.ok(!task.task!.question!.hanzi.includes("生日"));
+    }
+    assert.ok(task.warmup.answers.length>=1 && task.warmup.answers.length<=3);
+    if(task.required.includes("除了"))assert.deepEqual(task.warmup.answers.map(word=>word.hanzi),["除了","以外","还"]);
+   }
    if(task.kind==="writing")assert.equal(reviewWriting(task,task.sample.hanzi).status,"correct",`${lesson.id}: ${task.prompt}`);
    const sentence=task.kind==="writing"?task.sample.hanzi:task.kind==="build"?task.build.result.hanzi:"";
    for(const word of block.words)assert.ok(sentence.includes(word.hanzi),`${lesson.id}: ${word.hanzi} must be applied immediately`);

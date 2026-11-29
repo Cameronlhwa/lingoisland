@@ -1,3 +1,4 @@
+import {dragReplyChunks} from "../../../lib/onboarding/personalized/firstLesson/dragReply";
 import {placementFoundationIds} from "../../../lib/onboarding/personalized/firstLesson/coursePlacement";
 import {makeBudgetCourse,type CourseTier} from "../../../lib/onboarding/personalized/firstLesson/budgetCourseContent";
 import {grammarSteps} from "../../../lib/onboarding/personalized/firstLesson/grammarSequence";
@@ -7,6 +8,10 @@ import { compileTemplate } from "../../../lib/onboarding/personalized/firstLesso
 import { personalizedLesson } from "../../../lib/onboarding/personalized/firstLesson/personalization";
 import { expect, type Page, type Locator } from "@playwright/test";
 import { getLessonById } from "../../../lib/onboarding/personalized/firstLesson/bank";
+async function reloadLesson(page:Page) {
+ await page.reload();
+ if(page.url().includes("/admin/testing"))await page.getByRole("button",{name:"Open onboarding flow",exact:true}).click();
+}
 export async function advanceLesson(page: Page, until = "complete", press: (locator: Locator) => Promise<void> = locator => locator.click()) {
   const root = page.getByTestId("first-lesson");
   const familiarity=page.getByRole("heading",{name:"A quick familiarity check."});
@@ -14,7 +19,7 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
   await expect(root.or(familiarity).or(placement)).toBeVisible({timeout:30000});
   if(await placement.isVisible()){
     const tier=Number(await placement.getAttribute("data-course-tier")) as CourseTier;
-    const storageKey=page.url().includes("/admin/testing")?previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control")):"lingo_onboarding_v2";
+    const storageKey=page.url().includes("/admin/testing")?previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control")):"lingo_onboarding_v2";
     const answers=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).answers,storageKey);
     const course=makeBudgetCourse(tier,answers.goal.primary??"other",Number(await placement.getAttribute("data-course-variant")),answers);
     await page.getByTestId("vocabulary-know-none").click();
@@ -23,7 +28,7 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
   }
   if(await familiarity.isVisible()) {await page.getByRole("button",{name:"I know all of these"}).click();await page.getByRole("button",{name:"Continue",exact:true}).click();}
   await expect(root).toBeVisible();
-  const storageKey = page.url().includes("/admin/testing") ? previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control")) : "lingo_onboarding_v2";
+  const storageKey = page.url().includes("/admin/testing") ? previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control")) : "lingo_onboarding_v2";
   const storedAnswers = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).answers, storageKey);
   const lesson = updatedFirstLesson(storedAnswers) ?? (storedAnswers.firstLesson.templatePlan ? compileTemplate(storedAnswers.firstLesson.templatePlan) : getLessonById((await root.getAttribute("data-lesson-id"))!) ?? (storedAnswers.firstLesson.generated ? personalizedLesson(storedAnswers.firstLesson.generated, storedAnswers) : null));
   if (!lesson) throw new Error("Missing authored lesson");
@@ -80,6 +85,41 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
             await press(page.getByTestId("lesson-build-check"));await press(page.getByTestId("lesson-build-continue"));
           }else if(practice.kind==="reading")await press(page.getByTestId("reading-continue"));
           else if(practice.kind==="writing"){
+            if(practice.warmup && await page.getByTestId("sentence-warmup").isVisible()) {
+              const check=page.getByTestId("warmup-check");
+              if(await check.isVisible()) {
+                const alternative=practice.warmup.alternatives?.[0];
+                const order=alternative?.order??practice.warmup.answers.map((_,i)=>i);
+                for(const i of order){const word=page.getByTestId(`warmup-word-${i}`);if(await word.isEnabled())await press(word);}
+                await press(check);
+                if(alternative){
+                  await expect(page.getByTestId("sentence-warmup")).toContainText(alternative.sentence.hanzi);
+                  await reloadLesson(page);
+                  await expect(page.getByTestId("warmup-speaking")).toBeVisible();
+                  await expect(page.getByTestId("sentence-warmup")).toContainText(alternative.sentence.hanzi);
+                }
+              }
+              await press(page.getByTestId("warmup-skip-speaking"));
+            }
+            if(practice.task?.combineFacts){
+              const facts=page.getByTestId("combine-facts");
+              await expect(facts.getByRole("listitem")).toHaveCount(2);
+              for(const fact of practice.task.combineFacts)await expect(facts).toContainText(fact.hanzi);
+              await expect(page.getByTestId("writing-task")).not.toContainText(practice.task.question!.hanzi);
+              await page.screenshot({path:`/tmp/lingo-combine-facts-${await page.getByTestId("drag-reply").isVisible()?"drag":"typing"}.png`,fullPage:true});
+            }
+            if(await page.getByTestId("drag-reply").isVisible()) {
+              await expect(page.getByTestId("writing-answer")).toHaveCount(0);
+              const count=dragReplyChunks(practice).length;
+              await page.getByTestId("drag-reply-word-0").dragTo(page.getByTestId("drag-reply-answer"));
+              await reloadLesson(page);
+              await expect(page.getByTestId("drag-reply-selected-0")).toBeVisible();
+              for(let i=1;i<count;i++)await press(page.getByTestId(`drag-reply-word-${i}`));
+              await press(page.getByTestId("drag-reply-check"));
+              await expect(page.getByTestId("drag-reply-check")).toHaveText("Continue");
+              await press(page.getByTestId("drag-reply-check"));
+              continue;
+            }
             await page.getByTestId("writing-answer").fill(practice.completion ? practice.sample.hanzi.slice(practice.completion.prefix.length, practice.completion.suffix ? -practice.completion.suffix.length : undefined) : practice.sample.hanzi);await press(page.getByTestId("writing-check"));
             if(await page.getByTestId("writing-reviewed").isVisible())await page.getByTestId("writing-reviewed").check();
             await press(page.getByTestId("writing-check"));

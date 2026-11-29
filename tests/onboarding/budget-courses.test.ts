@@ -18,7 +18,7 @@ function allChinese(value:unknown):string[] {
 test("all authored versions have the required vocabulary groups and valid sentence data",()=>{
  for(const goal of GOALS)for(const tier of tiers)for(const variant of [0,1]){
   const c=makeBudgetCourse(tier,goal.key,variant),b=c.budget;
-  assert.equal(b.topicIds.length,tier>=3?4:2);if(tier<=2)assert.ok(b.grammarIds.length+b.topicIds.length<=5);
+  assert.equal(b.topicIds.length,tier===5&&goal.key==="heritage"?5:tier>=3?4:2);if(tier<=2)assert.ok(b.grammarIds.length+b.topicIds.length<=5);
   assert.equal(new Set(c.match.map(w=>w.id)).size,c.match.length);
   assert.deepEqual(new Set(c.curriculum!.vocabularyGroups.flatMap(g=>g.wordIds)),new Set(c.match.map(w=>w.id)));
   if(tier<=2)for(const text of allChinese(c))assert.ok(canSegment(text,c.match.map(w=>w.hanzi)),`${c.id}: ${text}`);

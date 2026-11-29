@@ -1,4 +1,5 @@
 "use client";
+import {celebrateCorrectAnswer} from "./CorrectCelebration";
 import styles from "./CoursePlacementGate.module.css";
 import { useState, useEffect, type ReactNode } from "react";
 import type { OnboardingAnswers } from "@/lib/onboarding/personalized/flow";
@@ -63,6 +64,7 @@ function GrammarProbe({course,onBack,onFinish}:{course:BudgetCourse;onBack:(()=>
  const question=course.budget.probes[index];
  const advance=(answer:string|null)=>{
   const score=correct+Number(answer===question.correct);
+  if(answer===question.correct)celebrateCorrectAnswer();
   if(index+1===course.budget.probes.length)onFinish(score===course.budget.probes.length);
   else{setCorrect(score);setIndex(i=>i+1);setSelected(null);}
  };

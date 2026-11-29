@@ -43,9 +43,10 @@ import {
 import { CalibrationStep } from "./CalibrationStep";
 import { PronunciationStep } from "./PronunciationStep";
 import * as ControlPlanSteps from "./ControlPlanSteps";
-import { OnboardingExperiment, OnboardingPreview, useOnboardingVariant, useFirstLevelVariant } from "./OnboardingExperiment";
+import { OnboardingExperiment, OnboardingPreview, useOnboardingVariant, useFirstLevelVariant, useDragReplyVariant } from "./OnboardingExperiment";
 import {previewStorageKey} from "@/lib/testing/config";
 import { PreviewPaywall } from "./PreviewPaywall";
+import { OnboardingSuccessCelebrations } from "./firstLesson/CorrectCelebration";
 import { FirstLessonStep } from "./FirstLessonStep";
 import { PaywallStep, type FlowMode } from "./PaywallStep";
 import { BuildingStep as TestBuildingStep, CommitmentStep as TestCommitmentStep, ReflectStep as TestReflectStep } from "./PlanSteps";
@@ -66,13 +67,14 @@ const NAV_LOCK_MS = 450;
 
 type Account = { kind: AccountKind; firstName: string | null };
 
-export default function PersonalizedOnboardingFlow({ mode, preview = false, firstLevel = "control" }: { mode: FlowMode; preview?:boolean; firstLevel?:FirstLevelVariant }) {
-  return preview ? <OnboardingPreview firstLevel={firstLevel}><PersonalizedOnboardingContent mode={mode} preview/></OnboardingPreview> : <OnboardingExperiment><PersonalizedOnboardingContent mode={mode}/></OnboardingExperiment>;
+export default function PersonalizedOnboardingFlow({ mode, preview = false, firstLevel = "control", dragReply = "control" }: { mode: FlowMode; preview?:boolean; firstLevel?:FirstLevelVariant;dragReply?:FirstLevelVariant }) {
+  return <><OnboardingSuccessCelebrations/>{preview ? <OnboardingPreview firstLevel={firstLevel} dragReply={dragReply}><PersonalizedOnboardingContent mode={mode} preview/></OnboardingPreview> : <OnboardingExperiment><PersonalizedOnboardingContent mode={mode}/></OnboardingExperiment>}</>;
 }
 function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMode; preview?:boolean }) {
   const variant = useOnboardingVariant();
   const assignedFirstLevel = useFirstLevelVariant();
-  const previewKey = previewStorageKey(assignedFirstLevel);
+  const assignedDragReply = useDragReplyVariant();
+  const previewKey = previewStorageKey(assignedFirstLevel,assignedDragReply);
   const BuildingStep = variant === "test" ? TestBuildingStep : ControlPlanSteps.BuildingStep;
   const CommitmentStep = variant === "test" ? TestCommitmentStep : ControlPlanSteps.CommitmentStep;
   const ReflectStep = variant === "test" ? TestReflectStep : ControlPlanSteps.ReflectStep;
@@ -109,17 +111,17 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
   }, [navReady, step]);
 
   const track = useCallback(
-    (event: OnboardingEventName, properties?: Record<string, unknown>) => {if (!preview) trackOnboarding(captureEvent, event, { ...properties, onboarding_variant: variant, "$feature/mini-lesson-onboarding": variant, first_level_variant: stateRef.current?.answers.firstLevelVariant ?? assignedFirstLevel, "$feature/first-level-test": stateRef.current?.answers.firstLevelVariant ?? assignedFirstLevel });},
-    [captureEvent, variant, preview, assignedFirstLevel],
+    (event: OnboardingEventName, properties?: Record<string, unknown>) => {if (!preview) trackOnboarding(captureEvent, event, { ...properties, onboarding_variant: variant, "$feature/mini-lesson-onboarding": variant, first_level_variant: stateRef.current?.answers.firstLevelVariant ?? assignedFirstLevel, "$feature/drag-and-drop-for-higher-levels":stateRef.current?.answers.dragReplyVariant??assignedDragReply, drag_reply_variant:stateRef.current?.answers.dragReplyVariant??assignedDragReply, "$feature/first-level-test": stateRef.current?.answers.firstLevelVariant ?? assignedFirstLevel });},
+    [captureEvent, variant, preview, assignedFirstLevel, assignedDragReply],
   );
 
   const commit = useCallback((next: OnboardingState) => {
     if (preview && unmountedRef.current) return;
-    next = {...next,answers:{...next.answers,onboardingVariant:variant,firstLevelVariant:next.answers.firstLevelVariant??assignedFirstLevel}};
+    next = {...next,answers:{...next.answers,onboardingVariant:variant,dragReplyVariant:next.answers.dragReplyVariant??assignedDragReply,firstLevelVariant:next.answers.firstLevelVariant??assignedFirstLevel}};
     stateRef.current = next;
     setState(next);
     writeLocalState(next, preview ? previewKey : undefined);
-  }, [variant, preview, assignedFirstLevel, previewKey]);
+  }, [variant, preview, assignedFirstLevel, assignedDragReply, previewKey]);
 
   // ---------------------------------------------------------------------------
   // Server sync: debounced, one request at a time, merges on revision conflicts.
@@ -213,7 +215,7 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
         return;
       }
       const existing = mergeStates(local, remote?.state ?? null) ?? initialState(new Date(), variant);
-      let merged: OnboardingState = {...existing,answers:{...existing.answers,onboardingVariant:variant,firstLevelVariant:preview?assignedFirstLevel:(existing.answers.firstLevelVariant??(existing.answers.firstLesson.lessonId?"control":assignedFirstLevel))}};
+      let merged: OnboardingState = {...existing,answers:{...existing.answers,onboardingVariant:variant,dragReplyVariant:preview?assignedDragReply:(existing.answers.dragReplyVariant??(existing.answers.firstLesson.lessonId?"control":assignedDragReply)),firstLevelVariant:preview?assignedFirstLevel:(existing.answers.firstLevelVariant??(existing.answers.firstLesson.lessonId?"control":assignedFirstLevel))}};
       // An explicit homepage chat handoff seeds the same interests used by the
       // assessment and plan, while preserving progress and the learner’s level.
       if (!preview && !restarting && searchParams.get("source") === "topic-chat") {
@@ -240,8 +242,14 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
       if (fresh) track(ONBOARDING_EVENTS.started, { mode });
       if (nextAccount.kind !== "guest") scheduleSave();
     })();
-  }, [commit, mode, router, scheduleSave, searchParams, track, preview, assignedFirstLevel, previewKey]);
+  }, [commit, mode, router, scheduleSave, searchParams, track, preview, assignedFirstLevel, assignedDragReply, previewKey]);
 
+  const dragExposure = useRef(false);
+  useEffect(()=>{
+    if(preview || !state || step!=="first_lesson" || dragExposure.current)return;
+    dragExposure.current=true;
+    captureEvent("$feature_flag_called", {"$feature_flag":"drag-and-drop-for-higher-levels", "$feature_flag_response":state.answers.dragReplyVariant??"control"});
+  },[preview,state,step,captureEvent]);
   const loaded = state !== null;
   const firstLevelExposure = useRef(false);
   useEffect(() => {

@@ -9,7 +9,7 @@ import { VocabularyLesson } from "./firstLesson/VocabularyLesson";
 import { vocabularyEvidence } from "@/lib/onboarding/personalized/firstLesson/templates";
 import { grammarSteps, grammarStepIndex } from "@/lib/onboarding/personalized/firstLesson/grammarSequence";
 import { GrammarPractice } from "./firstLesson/GrammarPractice";
-import { CorrectCelebration } from "./firstLesson/CorrectCelebration";
+import { CorrectCelebration, celebrateCorrectAnswer } from "./firstLesson/CorrectCelebration";
 import { prepareCelebrationSound } from "@/lib/pronunciation/celebration";
 import { CoursePlacementGate } from "./firstLesson/CoursePlacementGate";
 import { updatedLessonLevel, updatedFirstLesson } from "@/lib/onboarding/personalized/firstLesson/curriculum";
@@ -158,6 +158,9 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   };
   const deliver = () => {
     if (!choice || choice !== activeChat.expectedChoiceId) return;
+    const sent=phase==="follow_up"?progressRef.current.followUpReplyId:phase==="discussion"?progressRef.current.discussionReplyId:progressRef.current.selectedDrinkId;
+    if(sent)return;
+    celebrateCorrectAnswer();
     save(phase === "follow_up" ? { followUpReplyId: choice } : phase === "discussion" ? { discussionReplyId: choice } : { selectedDrinkId: choice }); setTyping(true);
     typingTimer.current = setTimeout(() => { if (alive.current) { setTyping(false); const reply = activeChat.responses[choice]; if (reply) say(reply.hanzi, failAudio); } }, 850);
   };
@@ -334,7 +337,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       {phase === "vocabulary" && lesson.curriculum && <VocabularyLesson matching={lesson.curriculum.vocabularyMatching!==false} groups={lesson.curriculum.vocabularyGroups} words={lesson.match} progress={progress} previouslyKnown={vocabularyEvidence(answers).known} onSave={save} onComplete={()=>go("frame",{},"meaning")} onMistake={mistake} onUnavailable={failAudio}/>}
       {phase === "meaning" && <MatchWords pairs={lesson.match} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>go("listen",{},"meaning")}/>}
       {phase === "listen" && <MeaningQuiz pairs={quizPairs} targetIndex={Math.min(1,lesson.match.length-1)} listening={!audioUnavailable} silent={audioUnavailable} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("frame")} />}
-      {phase === "frame" && (lesson.curriculum ? <GrammarPractice vocabularySteps={progress.vocabularySteps} onVocabularyProgress={(id,value)=>save({vocabularySteps:{...progressRef.current.vocabularySteps,[id]:value}})} knownWordIds={progress.vocabularyKnownIds} writingContext={{tier:lesson.template?.tier??4,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}} initialStepId={progress.grammarStepId} onProgress={(grammarIndex,grammarStepId)=>save({grammarIndex,grammarStepId})} curriculum={lesson.curriculum} responses={progress.writingResponses} onResponse={(id,text)=>save({writingResponses:{...progressRef.current.writingResponses,[id]:text}})} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>{ if(staged){save({},"build");go("chat",{speakingPath:"skipped"},"speaking");say(lesson.chat.huahua.hanzi,failAudio);}else if(lesson.curriculum?.pronunciation===false){save({},"build");go("prepare",{speakingPath:"skipped"},"speaking");}else go("baseline",{},"build");}}/> : <>
+      {phase === "frame" && (lesson.curriculum ? <GrammarPractice ensureSession={ensureSession} vocabularySteps={progress.vocabularySteps} onVocabularyProgress={(id,value)=>save({vocabularySteps:{...progressRef.current.vocabularySteps,[id]:value}})} knownWordIds={progress.vocabularyKnownIds} writingContext={{dragReplyVariant:answers.dragReplyVariant??"control",tier:lesson.template?.tier??4,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}} initialStepId={progress.grammarStepId} onProgress={(grammarIndex,grammarStepId)=>save({grammarIndex,grammarStepId})} curriculum={lesson.curriculum} responses={progress.writingResponses} onResponse={(id,text)=>save({writingResponses:{...progressRef.current.writingResponses,[id]:text}})} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>{ if(staged){save({},"build");go("chat",{speakingPath:"skipped"},"speaking");say(lesson.chat.huahua.hanzi,failAudio);}else if(lesson.curriculum?.pronunciation===false){save({},"build");go("prepare",{speakingPath:"skipped"},"speaking");}else go("baseline",{},"build");}}/> : <>
         <p className="mb-4 rounded-2xl p-4 text-sm leading-relaxed" style={{background:SKY_PALE,color:NAVY}}>{lesson.skill}</p><SentenceBreakdown words={lesson.sentenceWords} sentence={lesson.transferBuild.result} onUnavailable={failAudio} />
         <PrimaryButton mobileSticky className="mt-6" onClick={() => go("supported")}>{simplePhrase ? "Practice using it" : "Try building it"}</PrimaryButton>
       </>)}
@@ -404,7 +407,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       </div>}
       {phase === "revisit" && (lesson.template && !lesson.match.some(p=>progress.mistakes?.includes(p.id)) ? <BuildSentence prompt={lesson.transferBuild} supported onMistake={mistake} onUnavailable={failAudio} onComplete={finish}/> : <MeaningQuiz pairs={quizPairs} targetIndex={Math.max(0,lesson.match.findIndex(p=>progress.mistakes?.includes(p.id)))} silent onMistake={mistake} onUnavailable={failAudio} onComplete={finish}/>)}
       {phase === "short_question" && afterChatCurriculum && <GrammarPractice
-        writingContext={{tier:1,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}}
+        writingContext={{dragReplyVariant:answers.dragReplyVariant??"control",tier:1,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}}
         curriculum={afterChatCurriculum} initialStepId={progress.afterChatStepId}
         onProgress={(_index,afterChatStepId)=>save({afterChatStepId})}
         responses={{}} onResponse={()=>{}} onMistake={mistake} onUnavailable={failAudio}
