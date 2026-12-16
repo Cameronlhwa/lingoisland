@@ -56,12 +56,21 @@ export const ONBOARDING_EVENTS = {
   purchaseCompleted: "onboarding_purchase_completed",
   abandoned: "onboarding_abandoned",
   stepViewed: "onboarding_step_viewed",
+  stepCompleted: "onboarding_step_completed",
+  activationCompleted: "onboarding_activation_completed",
 } as const;
 
 export type OnboardingEventName = (typeof ONBOARDING_EVENTS)[keyof typeof ONBOARDING_EVENTS];
 
 const ALLOWED_KEYS = new Set([
   "version",
+  "analytics_version",
+  "applicable_steps",
+  "step_index",
+  "step_count",
+  "previous_phase",
+  "lesson_path",
+  "entry_reason",
   "surface",
   "step",
   "last_completed_step",
@@ -96,6 +105,8 @@ const ALLOWED_KEYS = new Set([
   "$feature/mini-lesson-onboarding",
   "$feature/first-level-test",
   "first_level_variant",
+  "starting_point_variant",
+  "$feature/onboarding-skip-starting-point",
   "drag_reply_variant",
   "$feature/drag-and-drop-for-higher-levels",
   "status",
@@ -157,7 +168,7 @@ export function sanitizeOnboardingProps(input: Record<string, unknown> | undefin
         .filter((item): item is string => typeof item === "string")
         .map(safeString)
         .filter((item): item is string => item !== null)
-        .slice(0, 10);
+        .slice(0, key === "applicable_steps" ? 32 : 10);
       out[key] = items;
     } else if (value === null) {
       out[key] = null;
@@ -177,7 +188,7 @@ declare global {
 }
 
 export function trackOnboarding(capture: CaptureFn, event: OnboardingEventName, properties?: Record<string, unknown>) {
-  const safe = sanitizeOnboardingProps(properties);
+  const safe = sanitizeOnboardingProps({ ...properties, analytics_version: 2 });
   if (typeof window !== "undefined" && window.__lingoAnalyticsSpy) {
     window.__lingoAnalyticsEvents = window.__lingoAnalyticsEvents ?? [];
     window.__lingoAnalyticsEvents.push({ event, properties: safe });

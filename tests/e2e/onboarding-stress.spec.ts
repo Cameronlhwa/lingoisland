@@ -214,8 +214,14 @@ const STEPS: Step[] = [
     heading: /what usually happens/,
     act: async (page, press) => {
       await page.getByTestId("pain-stay_quiet").click();
-      if (await page.getByTestId("timing-select").isVisible()) await page.getByTestId("timing-select").selectOption("ongoing");
-  else await page.getByTestId("timing-ongoing").click();
+      await press(page.getByTestId("continue"));
+    },
+  },
+  {
+    name: "timing",
+    heading: /next time you’ll need it/,
+    act: async (page, press) => {
+      await page.getByTestId("timing-ongoing").click();
       await press(page.getByTestId("continue"));
     },
   },
@@ -691,8 +697,8 @@ test.describe("stress: saved data and network", () => {
     await heading(page, /what usually happens/);
     await page.getByTestId("pain-something_else").click();
     await page.getByTestId("custom-pain-text").fill(payload);
-    if (await page.getByTestId("timing-select").isVisible()) await page.getByTestId("timing-select").selectOption("ongoing");
-  else await page.getByTestId("timing-ongoing").click();
+    await page.getByTestId("continue").click();
+    await page.getByTestId("timing-ongoing").click();
     await page.getByTestId("continue").click();
     for (const step of STEPS.slice(STEPS.findIndex((candidate) => candidate.name === "learning_pain"))) {
       await heading(page, step.heading, 20_000);

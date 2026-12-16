@@ -1,15 +1,11 @@
 "use client";
 import { CorrectCelebration } from "./CorrectCelebration";
-import { playOnboardingTextToSpeech } from "@/lib/utils/tts";
+import { useLessonSpeech } from "./lessonSpeech";
 
 import { isCorrectBuildAnswer } from "@/lib/lessons/buildAnswer";
 import { useState } from "react";
 import type { BuildPrompt } from "@/lib/onboarding/personalized/firstLesson/types";
 import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, SKY_PALE, TextButton } from "../ui";
-
-function speak(hanzi: string) {
-  void playOnboardingTextToSpeech(hanzi, 0.85).catch(() => {});
-}
 
 export function BuildActivity({
   prompt,
@@ -18,6 +14,8 @@ export function BuildActivity({
   prompt: BuildPrompt;
   onComplete: () => void;
 }) {
+  const say=useLessonSpeech();
+  const speak=(text:string)=>say(text,undefined,0.85);
   const [order, setOrder] = useState<string[]>([]);
   const [status, setStatus] = useState<"editing" | "correct" | "retry">("editing");
 
@@ -50,7 +48,7 @@ export function BuildActivity({
 
   return (
     <div data-testid="lesson-build" data-correct-order={prompt.order.join(",")}>
-      {status==="correct"&&<CorrectCelebration/>}
+
       <p className="text-[15px] font-semibold" style={{ color: NAVY }}>
         {prompt.prompt}
       </p>
@@ -96,6 +94,7 @@ export function BuildActivity({
       ) : null}
       {status === "correct" ? (
         <div className="mt-3 rounded-2xl px-4 py-3" style={{ background: "rgba(32,103,79,0.08)" }}>
+          <CorrectCelebration/>
           <p className="text-[18px] font-bold" lang="zh-CN" style={{ color: NAVY }}>
             {prompt.result.hanzi}
           </p>

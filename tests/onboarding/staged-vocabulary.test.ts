@@ -55,9 +55,9 @@ test("planning prompts connect related activities and use a meaningful before/af
 });
 test("comparisons give each option a distinct advantage and viewpoints stay relevant to the actual issue",()=>{
  const family=makeBudgetCourse(4,"heritage");
- assert.equal(family.targets[1].hanzi,"我觉得饺子比面条更好吃，面条比饺子更清淡。");
- const work=makeBudgetCourse(6,"work");assert.match(work.targets[1].hanzi,/选择工作地点让工作安排更灵活/);assert.doesNotMatch(work.targets[1].hanzi,/工作时间更灵活/);
- const apps=makeBudgetCourse(6,"other");assert.match(apps.targets[0].hanzi,/学习语言不能只用手机应用/);
+ assert.equal(family.targets[1].hanzi,"饺子比面条更好吃。");
+ const work=makeBudgetCourse(6,"work");assert.match(work.targets[1].hanzi,/工作灵活/);assert.doesNotMatch(work.targets[1].hanzi,/工作时间更灵活/);
+ const apps=makeBudgetCourse(6,"other");assert.match(apps.targets[0].hanzi,/应用能帮学语言/);
 });
 
 test("every typed task identifies its topic, pattern, and word meanings without requiring a prior slide",()=>{

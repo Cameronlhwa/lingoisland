@@ -1,6 +1,6 @@
 import { isCorrectBuildAnswer } from "@/lib/lessons/buildAnswer";
 import { createHash } from "node:crypto";
-import { grammarSteps } from "@/lib/lessons/grammarSequence";
+import { grammarSteps } from "./grammarSequence";
 import type { JourneyLesson, LessonProgress } from "./curriculum";
 import { LessonError } from "./errors";
 

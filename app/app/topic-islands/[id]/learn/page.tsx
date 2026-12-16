@@ -1,14 +1,17 @@
 "use client";
 
+import { celebrateJourneySuccess } from "@/lib/journey/teaching/celebration";
 import { useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import LearnSequence, { learnSequenceKey } from "@/components/app/LearnSequence";
 import type { LearnIsland, LearnWord } from "@/components/app/LearnSequence/types";
 import JourneyLessonPlayer, { type LessonSnapshot } from "@/components/journey/teaching/JourneyLessonPlayer";
+import { continueJourneyLesson, type LessonJourneyContext } from "@/lib/journey/lessonContinuation";
 import PreCourseLoading from "@/components/app/LearnSequence/PreCourseLoading";
 
 type LessonResponse = {
   teaching?: LessonSnapshot | null;
+  journeyContext?: LessonJourneyContext | null;
   island?: LearnIsland;
   words?: LearnWord[];
   learn_ready?: boolean;
@@ -25,6 +28,9 @@ export default function IslandLearnPage() {
   const preparationQuery = useRef(searchParams.toString());
   preparationQuery.current = searchParams.toString();
   const [error, setError] = useState("");
+  const completingRef = useRef(false);
+  const [completionPending, setCompletionPending] = useState(false);
+  const [completionError, setCompletionError] = useState("");
   const [lesson, setLesson] = useState<LessonResponse | null>(null);
 
   useEffect(() => {
@@ -52,12 +58,35 @@ export default function IslandLearnPage() {
     return () => controller.abort();
   }, [basePath, islandId, router]);
 
-  const leaveLesson = () => {
-    localStorage.setItem(learnSequenceKey(islandId), "true");
-    // Finishing all three lesson steps always returns the learner to the
-    // island's complete vocabulary list, including its other sentence tiers.
-    window.location.replace(`${basePath}/topic-islands/${islandId}`);
+  const leaveLesson = async () => {
+    if (completingRef.current) return;
+    completingRef.current = true;
+    setCompletionPending(true); setCompletionError("");
+    try {
+      if (lesson?.teaching && lesson.journeyContext) {
+        const response = await fetch(`/api/journey/${encodeURIComponent(lesson.journeyContext.journeyId)}/complete`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ journeyIslandId: lesson.journeyContext.journeyIslandId }),
+          signal: AbortSignal.timeout(45000),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.ok) throw new Error(data?.error || "We couldn’t complete your lesson. Please try again.");
+      }
+      const destination = !lesson?.teaching && lesson?.journeyContext
+        ? await continueJourneyLesson(lesson.journeyContext, basePath)
+        : `${basePath}/topic-islands/${islandId}?view=words`;
+      // Local storage is only a legacy display hint; it must not gate navigation.
+      try { localStorage.setItem(learnSequenceKey(islandId), "true"); } catch {}
+      if (lesson?.teaching) celebrateJourneySuccess();
+      router.replace(destination);
+    } catch (error) {
+      setCompletionError((error as Error).message);
+    } finally {
+      completingRef.current = false;
+      setCompletionPending(false);
+    }
   };
+
 
   if (error) return <div className="mx-auto max-w-xl p-8" role="alert"><p>{error}</p><button className="mt-4 underline" onClick={() => window.location.reload()}>Try again</button></div>;
 
@@ -65,14 +94,17 @@ export default function IslandLearnPage() {
     return <PreCourseLoading />;
   }
 
-  if (lesson.teaching) return <JourneyLessonPlayer key={islandId} islandId={islandId} initial={lesson.teaching} onExit={() => router.replace(`${basePath}/topic-islands/${islandId}`)} onComplete={leaveLesson} />;
+  if (lesson.teaching) return <JourneyLessonPlayer key={islandId} islandId={islandId} initial={lesson.teaching} onExit={() => router.replace(`${basePath}/topic-islands/${islandId}`)} onComplete={() => void leaveLesson()} continueOnFinish completionLabel="Return to word list" completionPending={completionPending} completionError={completionError} />;
 
   return (
+    <>
+    {completionError && <div role="alert" className="p-6"><p>{completionError}</p><button disabled={completionPending} onClick={() => void leaveLesson()}>Try again</button></div>}
     <LearnSequence
       island={lesson.island}
       words={lesson.words}
       userCefrLevel={lesson.user_cefr_level}
-      onComplete={leaveLesson}
+      onComplete={() => void leaveLesson()}
     />
+    </>
   );
 }

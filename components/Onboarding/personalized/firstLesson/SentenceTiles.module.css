@@ -1,0 +1,7 @@
+.workbench { width:100%; max-width:640px; margin-inline:auto; min-width:0; }
+.tray { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px; min-height:88px; padding:12px; }
+.bank { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:center; gap:8px; }
+.tile { flex:0 1 auto; min-width:44px; min-height:48px; max-width:100%; padding:10px 12px; border-radius:12px; text-align:center; touch-action:manipulation; }
+.text { display:block; font-size:18px; line-height:1.45; white-space:nowrap; }
+.pinyin { display:block; max-width:220px; margin-top:3px; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+@media(min-width:640px) { .tray { padding:16px; min-height:96px; gap:10px; } .bank { gap:10px; } .tile { padding:12px 16px; min-height:52px; } .text { font-size:22px; } }

@@ -1,3 +1,4 @@
+import { compoundOnboardingParts } from "./sentenceCompounds";
 import { pinyin } from "pinyin-pro";
 import type { GoalKey } from "../goals";
 import type { AuthoredLesson, BuildPrompt, ChatTurn, LessonPhrase } from "./types";
@@ -16,7 +17,7 @@ const ITEMS: Record<GoalKey, readonly [string, string, string, string]> = {
 const choice = (prompt: string, right: LessonPhrase, wrong: LessonPhrase, explanation: string): Extract<CurriculumPractice, {kind: "choice"}> => ({ kind: "choice", prompt, choices: [right, wrong], correct: right.id, explanation });
 const build = (parts: LessonPhrase[], meaning: string, punctuation: string): BuildPrompt => {
  const result = word(parts.map(part => part.hanzi).join("") + punctuation, meaning);
- const chunks = parts.map((part, i) => ({ id: `part-${i}`, label: part.hanzi, pinyin: part.pinyin, meaning: part.meaning }));
+ const chunks = compoundOnboardingParts(parts.map(part=>part.hanzi)).map((label,i)=>({id:`part-${i}`,label,pinyin:pinyin(label)}));
  return { prompt: meaning, result, chunks, order: chunks.map(chunk => chunk.id) };
 };
 

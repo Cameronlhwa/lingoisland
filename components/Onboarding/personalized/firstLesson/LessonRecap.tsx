@@ -1,10 +1,11 @@
+import {PaintedGuide} from "../IslandMotion";
 import Image from "next/image";
 import styles from "./LessonRecap.module.css";
 
 export function LessonRecap({ title, text }: { title: string; text: string }) {
   return <>
     <div className={styles.heading}>
-      <Image src="/onboarding/huahua/04-follow-the-exchange.png" alt="" width={64} height={64} className={styles.mascot}/>
+      <PaintedGuide alt="" className={styles.mascot}><Image src="/onboarding/huahua/04-follow-the-exchange.png" alt="" width={64} height={64} className={styles.mascot}/></PaintedGuide>
       <h1>{title}</h1>
     </div>
     <div className={styles.examples}>

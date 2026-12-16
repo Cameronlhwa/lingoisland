@@ -1,0 +1,284 @@
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #174f48;
+  background: #bae6f1;
+  animation: surface 0.5s cubic-bezier(0.19, 0.78, 0.24, 1) both;
+}
+.scene::backdrop {
+  background: transparent;
+}
+.scene[data-leaving="true"] {
+  animation: depart 0.55s cubic-bezier(0.54, 0.06, 0.26, 1) forwards;
+}
+.bay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, #fff9ebed 1%, #fffaefba 34%, transparent 64%),
+    url("/onboarding/motion-studies/lagoon.webp") center 42% / cover;
+  animation: drift 3.5s ease-out both;
+}
+.copy {
+  position: absolute;
+  top: clamp(50px, 11dvh, 136px);
+  width: 100%;
+  padding-inline: 18px;
+  text-align: center;
+  text-wrap: balance;
+}
+.copy h1 {
+  font-size: clamp(34px, min(6vw, 8dvh), 76px);
+  font-weight: 850;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  margin-bottom: 18px;
+  animation: rise 0.56s 0.22s backwards;
+}
+.copy h1 span {
+  display: block;
+  color: #754321;
+  font-size: 0.65em;
+  letter-spacing: -0.03em;
+  margin-bottom: 6px;
+}
+.copy p {
+  max-width: 38ch;
+  margin: auto;
+  font-weight: 600;
+  color: #234d55;
+  font-size: clamp(17px, 2vw, 24px);
+  line-height: 1.38;
+  animation: rise 0.48s 0.64s backwards;
+}
+.copy p + p {
+  margin-top: 14px;
+  color: #124e46;
+  animation-delay: 1.26s;
+  font-weight: 750;
+}
+.fleet {
+  width: min(100%, 960px, 119dvh);
+  position: absolute;
+  bottom: 17%;
+  left: 50%;
+  translate: -50% 0;
+}
+.captain {
+  width: 59%;
+  position:relative;left:4%;
+  margin-inline: auto;
+  transform: scaleX(-1);
+  animation: arrive 0.78s 0.22s backwards;
+}
+.captain svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.scene button {
+  position: absolute;
+  bottom: max(6%, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-radius: 30px;
+  padding: 11px 20px;
+  min-height: 46px;
+  background: #fffdf3;
+  color: #145740;
+  box-shadow: 0 4px 15px #13545c33;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.scene button:focus-visible {
+  outline: 3px solid #226651;
+  outline-offset: 4px;
+}
+.wave {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 6%;
+  pointer-events: none;
+}
+@keyframes surface {
+  from {
+    transform: translateY(102%);
+  }
+}
+@keyframes depart {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-102%);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: -13% 10%;
+  }
+}
+@keyframes drift {
+  from {
+    transform: scale(1.075);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .fleet {
+    bottom: 20%;
+    width: 110%;
+  }
+  .copy {
+    top: 13%;
+  }
+  .copy h1 {
+    font-size: clamp(30px, 9vw, 51px);
+  }
+  .bay {
+    background-position:
+      50% center,
+      50% center;
+  }
+}
+@media (max-height: 650px) {
+  .copy {
+    top: 6%;
+  }
+  .copy h1 {
+    font-size: 30px;
+    margin-bottom: 12px;
+  }
+  .copy p {
+    font-size: 16px;
+  }
+  .fleet {
+    bottom: 16%;
+    width: min(102%, 92dvh);
+  }
+}
+@media (max-height: 450px) {
+  .scene {
+    display: flex;
+    align-items: center;
+  }
+  .copy {
+    width: 58%;
+    top: 12%;
+  }
+  .copy h1 {
+    font-size: 24px;
+  }
+  .copy p {
+    font-size: 14px;
+  }
+  .fleet {
+    left: 78%;
+    bottom: 24%;
+    width: 44%;
+  }
+  .scene button {
+    left: 29%;
+    bottom: 3%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene * {
+    animation: none !important;
+  }
+}
+.friends {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.friend {
+  position: absolute;
+  bottom: 3%;
+  width: min(16%, 104px);
+  color: #ffab51;
+  animation: sail 1.15s cubic-bezier(0.2, 0.78, 0.31, 1) both;
+}
+.friend:first-child {
+  left: 7%;
+  --start: -170%;
+}
+.friend:last-child {
+  right: 7%;
+  --start: 170%;
+  color: #68d8c3;
+  animation-delay: 0.48s;
+}
+.friend svg {
+  width: 100%;
+  animation: bobIn 2.1s ease-in-out both;
+}
+.heart {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: helloHeart 0.5s 0.86s both;
+}
+.friend:last-child .heart {
+  animation-delay: 1.1s;
+}
+@keyframes sail {
+  from {
+    transform: translateX(var(--start));
+  }
+  80% {
+    transform: translateX(calc(-0.04 * var(--start)));
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes bobIn {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  32% {
+    transform: translateY(-5px) rotate(8deg);
+  }
+  68% {
+    transform: translateY(1px) rotate(-5deg);
+  }
+}
+@keyframes helloHeart {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.12);
+  }
+  65% {
+    transform: translateY(-3px) scale(1.17);
+  }
+  100% {
+    transform: none;
+  }
+}

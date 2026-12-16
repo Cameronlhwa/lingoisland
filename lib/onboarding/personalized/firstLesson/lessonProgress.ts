@@ -20,7 +20,7 @@ export function curriculumProgress(lesson: AuthoredLesson, progress: FirstLesson
  const frameWeight = weights.reduce((sum,value)=>sum+value,0);
  const phases = [
   { id: "intro", weight: 1 },
-  ...(curriculum.blocks ? [] : [{ id: "vocabulary", weight: 1 + wordCount + matchCount }]),
+  ...(curriculum.blocks && !lesson.id.startsWith("short-v1-") ? [] : [{ id: "vocabulary", weight: 1 + wordCount + matchCount }]),
   { id: "frame", weight: frameWeight },
   ...(curriculum.pronunciation === false ? [] : [{ id: "baseline", weight: 1 }]),
   ...(curriculum.blocks ? [] : [{ id: "prepare", weight: 1 }]),

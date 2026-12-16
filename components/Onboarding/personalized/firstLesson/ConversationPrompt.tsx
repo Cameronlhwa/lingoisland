@@ -1,10 +1,11 @@
 "use client";
+import {PaintedGuide} from "../IslandMotion";
 import { useState } from "react";
 import Image from "next/image";
 import { Volume2 } from "lucide-react";
 import { pinyin } from "pinyin-pro";
 import type { LessonPhrase } from "@/lib/onboarding/personalized/firstLesson/types";
-import { say } from "./lessonSpeech";
+import {useLessonSpeech} from "./lessonSpeech";
 import styles from "./ConversationPrompt.module.css";
 
 export function ConversationPrompt({ prompt, selected, onUnavailable, writing = false, label }: {
@@ -14,6 +15,7 @@ export function ConversationPrompt({ prompt, selected, onUnavailable, writing = 
   selected?: LessonPhrase;
   onUnavailable: () => void;
 }) {
+  const say=useLessonSpeech();
   const [showPinyin, setShowPinyin] = useState(true);
   // Keep all mixed-language content, including prompts containing several Chinese examples.
   const firstChinese = prompt.search(/[\u3400-\u9fff]/);
@@ -40,7 +42,7 @@ export function ConversationPrompt({ prompt, selected, onUnavailable, writing = 
         </div>}
       </div>
       <div className={styles.dialogue}>
-        <Image src="/onboarding/huahua/04-follow-the-exchange.png" alt="Huahua" width={1254} height={1254} sizes="(max-width: 639px) 64px, 88px" className={styles.avatar}/>
+        <PaintedGuide alt="Huahua" className={styles.avatar}><Image src="/onboarding/huahua/04-follow-the-exchange.png" alt="Huahua" width={1254} height={1254} sizes="(max-width: 639px) 64px, 88px" className={styles.avatar}/></PaintedGuide>
         <div className={styles.bubble}>
           <p className={styles.sentence} lang={hasChinese ? "zh-CN" : "en"} aria-label={hasBlank ? sentence.replace(/_{2,}/g, selected?.hanzi ?? "（空白）") : sentence}>
             {parts.map((part, index) => /_{2,}/.test(part) ? <span key={index} className={styles.word}>

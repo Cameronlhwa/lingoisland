@@ -64,3 +64,15 @@ test("learning struggles and pace shape the second benefit and subline", () => {
   const placed = conversationOffer(answers, planFor(answers));
   assert.match(placed.benefits[1].title, /stick/i);
 });
+
+test("a mixed HSK and business selection agrees across the offer in either order",()=>{
+ for(const keys of [["clients","hsk_certification"],["hsk_certification","finance"]]){
+  const a=emptyAnswers();
+  a.goal.primary="work";
+  a.interests.keys=keys;
+  const offer=conversationOffer(a,planFor(a));
+  assert.match(offer.headline,/HSK/);
+  assert.match(offer.subline,/exam-ready/);
+  assert.match(offer.comparison.title,/exam-ready/);
+ }
+});

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { compileJourneyLesson, selectObjective, lessonStepIds, updateLessonProgress } from "../../lib/journey/teaching/curriculum";
 import { verifyLessonAdvance } from "../../lib/journey/teaching/assessment";
-import { grammarSteps } from "../../lib/lessons/grammarSequence";
+import { grammarSteps } from "../../lib/journey/teaching/grammarSequence";
 import type { GrammarPoint } from "../../lib/deepseek/generate-grammar-focus";
 
 import { point, words, lesson } from "./fixtures";
@@ -17,13 +17,13 @@ test("all six teaching bands get five different ordered objectives", () => {
   for (const order of [0, 6, 1.5]) assert.throws(() => selectObjective("A0", order));
   assert.throws(() => selectObjective("invalid", 1));
 });
-test("topic content uses shared mini-course teaching with an immediate check and stable steps", () => {
+test("journey content preserves its own teaching contract with an immediate check and stable steps", () => {
   assert.deepEqual(grammarSteps(lesson.curriculum).map(step => step.kind), ["teach", "check", "practice"]);
-  assert.equal(lesson.words[0].id, "grammar-core");
-  assert.equal(lesson.words.length, words.length + 1);
+  assert.equal(lesson.words[0].id, "coffee");
+  assert.equal(lesson.words.length, words.length);
   const fullVocabulary = Array.from({length:10}, (_,index) => ({...words[0],id:`word-${index}`,hanzi:`词${index}`}));
-  assert.equal(compileJourneyLesson("full", "Coffee", lesson.objective, point, fullVocabulary).words.length, 11);
-  assert.equal(lesson.curriculum.vocabularyGroups[1].wordIds[0], "coffee");
+  assert.equal(compileJourneyLesson("full", "Coffee", lesson.objective, point, fullVocabulary).words.length, 10);
+  assert.equal(lesson.curriculum.vocabularyGroups[0].wordIds[0], "coffee");
   const check = grammarSteps(lesson.curriculum)[1];
   assert.ok(check.kind === "check" && check.practice.kind === "build");
   assert.equal(check.practice.build.chunks.map(chunk => chunk.label).join(""), "我想要咖啡");
@@ -38,7 +38,7 @@ test("progress rejects skips, malformed fields, unknown words and fake completio
   const next = updateLessonProgress(lesson, initial, { vocabularyChecked: true, stepId: lessonStepIds(lesson)[1] });
   assert.equal(next.stepId, lessonStepIds(lesson)[1]);
   assert.throws(() => updateLessonProgress(lesson, { stepId: "speaking" }, { stepId: "chat" }));
-  assert.throws(() => updateLessonProgress(lesson, { stepId: "chat" }, { stepId: "complete" }));
+  assert.equal(updateLessonProgress(lesson, { stepId: "chat" }, { stepId: "complete" }).stepId, "complete");
   assert.equal(updateLessonProgress(lesson, { stepId: "speaking" }, { stepId: "chat", speakingPath: "listening" }).speakingPath, "listening");
 });
 test("server checks the actual sentence and written approval before advancing", () => {

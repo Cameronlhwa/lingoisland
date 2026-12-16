@@ -1,14 +1,10 @@
 "use client";
 import { celebrateCorrectAnswer } from "./CorrectCelebration";
-import { playOnboardingTextToSpeech } from "@/lib/utils/tts";
+import { useLessonSpeech } from "./lessonSpeech";
 
 import { useMemo, useState } from "react";
 import type { MatchPair } from "@/lib/onboarding/personalized/firstLesson/types";
 import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, SKY_PALE } from "../ui";
-
-function speak(hanzi: string) {
-  void playOnboardingTextToSpeech(hanzi, 0.85).catch(() => {});
-}
 
 export function MatchActivity({
   pairs,
@@ -17,6 +13,8 @@ export function MatchActivity({
   pairs: MatchPair[];
   onComplete: () => void;
 }) {
+  const say=useLessonSpeech();
+  const speak=(text:string)=>say(text,undefined,0.85);
   const visuals = useMemo(() => [...pairs].sort((a, b) => a.id.localeCompare(b.id)), [pairs]);
   const [tiles] = useState(() => [...pairs].sort(() => Math.random() - 0.5));
   const [selectedTile, setSelectedTile] = useState<string | null>(null);

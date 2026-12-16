@@ -10,4 +10,6 @@ export const FIRST_LEVEL_TEST_FLAG = "first-level-test";
 export type FirstLevelVariant = "control" | "test";
 export function firstLevelVariant(value: unknown): FirstLevelVariant { return value === "test" ? "test" : "control"; }
 
+export const SKIP_STARTING_POINT_FLAG = "onboarding-skip-starting-point";
+
 export const DRAG_REPLY_FLAG = "drag-and-drop-for-higher-levels";

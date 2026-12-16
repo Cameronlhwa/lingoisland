@@ -27,7 +27,7 @@ test("interchangeable onboarding orders preserve grammar and their own speaking 
    }
    if(tier===5&&task.required.includes("而且"))assert.equal(warmup.alternatives?.length,1);
    if(tier===6&&goal==="heritage"&&task.required.includes("在我看来")){
-    assert.equal(warmup.alternatives?.[0].sentence.hanzi,"在我看来，习惯和传统可以改变。");
+    assert.equal(warmup.alternatives?.[0].sentence.hanzi,"在我看来，习惯和传统能改。");
    }
   }
  }

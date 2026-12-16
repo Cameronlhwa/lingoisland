@@ -18,7 +18,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
       posthog.init(posthogKey, {
         api_host: posthogHost || 'https://us.i.posthog.com',
         person_profiles: 'identified_only',
-        before_send: (event) => window.location.pathname.startsWith("/admin/testing") ? null : event,
+        before_send: (event) => /^\/(admin\/testing|local-review)(\/|$)/.test(window.location.pathname) ? null : event,
         capture_pageview: false, // We'll capture pageviews manually with usePostHog
         capture_pageleave: true,
         
@@ -38,6 +38,13 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         // Disable session replay in development (optional)
         disable_session_recording: process.env.NODE_ENV === 'development',
       })
+      const report=(event:Event)=>{
+        if(window.location.pathname.startsWith("/local-review"))return;
+        const {source,stage,status,blocked}=(event as CustomEvent).detail;
+        posthog.capture("speech_playback_failed",{source,stage,status,blocked});
+      };
+      window.addEventListener("lingo:speech-failed",report);
+      return ()=>window.removeEventListener("lingo:speech-failed",report);
     }
   }, [])
 

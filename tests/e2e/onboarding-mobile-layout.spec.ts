@@ -10,7 +10,7 @@ test.beforeEach(async({page})=>{
 });
 test.beforeAll(()=>{mkdirSync(path,{recursive:true});writeFileSync(`${path}/page.tsx`,'import {Suspense} from "react";import Harness from "@/tests/e2e/helpers/OnboardingMobileHarness";export default function Page(){return <Suspense><Harness/></Suspense>;}');});
 test.afterAll(()=>{rmSync(path,{recursive:true,force:true});rmSync('.next/types/app/onboarding-mobile-review',{recursive:true,force:true});});
-const screens=['goal','interests','level','vocab_basic','vocab_advanced','experience','using_pain','learning_pain','reviews','pronunciation','availability','reflect','reflect_test','commitment','commitment_test','first_lesson'];
+const screens=['goal','interests','level','vocab_basic','vocab_advanced','experience','using_pain',"timing",'learning_pain','reviews','pronunciation','availability','reflect','reflect_test','commitment','commitment_test','first_lesson'];
 async function open(page:import('@playwright/test').Page,screen:string){
  await page.route('**/api/**',route=>route.fulfill({json:{lesson:null}}));
  await page.goto(`/onboarding-mobile-review?screen=${screen}`,{waitUntil:"domcontentloaded"});
@@ -45,13 +45,13 @@ test('mobile choices retain their selection and the fixed action advances once',
 });
 test('mobile timing and schedule choices preserve the existing answers',async({page})=>{
  await page.setViewportSize({width:375,height:667});await open(page,'using_pain');
- await page.getByTestId('timing-select').selectOption('upcoming_event');
- await expect(page.getByLabel('What’s coming up? (optional)')).toBeVisible();
- await page.getByLabel('What’s coming up? (optional)').fill('A client visit');
+ await expect(page.getByTestId('timing-ongoing')).toHaveCount(0);await open(page,'timing');await page.getByTestId('timing-upcoming_event').click();
+ await expect(page.locator('#upcoming-text')).toHaveCount(0);
+
  await page.getByTestId('continue').click();await expect(page.getByTestId('advanced')).toBeVisible();
- await open(page,'availability');await page.getByTestId('minutes-30').click();await page.getByTestId('days-varies').click();await page.getByTestId('session-short_sessions').click();
+ await open(page,'availability');await page.getByTestId('minutes-30').click();await page.getByTestId('days-varies').click();
  await expect(page.getByTestId('minutes-30')).toHaveAttribute('aria-pressed','true');
- await expect(page.getByTestId('session-short_sessions')).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByText(/prefer to use that time/)).toHaveCount(0);
  await page.getByTestId('continue').click();await expect(page.getByTestId('advanced')).toBeVisible();
 });
 test('optional plan detail remains available and keyboard-sized viewports keep the action reachable',async({page})=>{
@@ -77,5 +77,5 @@ test('desktop keeps the overview layout with an inline action',async({page})=>{
  await page.setViewportSize({width:1440,height:1000});await open(page,'goal');
  expect(await page.getByTestId('continue').evaluate(el=>getComputedStyle(el.parentElement!).position)).not.toBe('fixed');
  await expect(page.getByText('Clients, colleagues, and professional situations',{exact:true})).toBeVisible();
- await open(page,'using_pain');await expect(page.getByTestId('timing-select')).toBeHidden();await expect(page.getByTestId('timing-ongoing')).toBeVisible();
+ await open(page,'timing');await expect(page.getByTestId('timing-select')).toBeHidden();await expect(page.getByTestId('timing-ongoing')).toBeVisible();
 });

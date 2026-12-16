@@ -1,5 +1,6 @@
 "use client";
 
+import { matchingRound, MATCHING_ROUND_SIZE } from "@/lib/journey/matchingRound";
 import HuahuaAvatar from "@/components/app/HuahuaAvatar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppLogo from "@/components/app/AppLogo";
@@ -111,6 +112,9 @@ export default function TopicIslandDetailPage() {
   const [island, setIsland] = useState<Island | null>(null);
   const [words, setWords] = useState<Word[]>([]);
   const [hasUnfinishedTeaching, setHasUnfinishedTeaching] = useState(false);
+  const [finishedLesson, setFinishedLesson] = useState(false);
+  const wordListRef = useRef<HTMLDivElement>(null);
+  const showWordList = searchParams.get("view") === "words";
   const [grammarFocus, setGrammarFocus] = useState<GrammarFocus[]>([]);
   const [loading, setLoading] = useState(true);
   const [userPlan, setUserPlan] = useState<"free" | "pro">("free");
@@ -238,6 +242,13 @@ export default function TopicIslandDetailPage() {
     new Set(),
   );
   // Drag and drop state
+  const matchingBoard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (quizMode === "drag-drop" && !showQuizResults) {
+      matchingBoard.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [quizMode, showQuizResults]);
+
   const [draggedItem, setDraggedItem] = useState<string | null>(null);
   const [dropMatches, setDropMatches] = useState<Record<string, string>>({});
   const [shuffledEnglishWords, setShuffledEnglishWords] = useState<Word[]>([]);
@@ -478,6 +489,7 @@ export default function TopicIslandDetailPage() {
       setIsland(data.island);
       setWords(data.words);
       setGrammarFocus(data.grammarFocus || []);
+      setFinishedLesson(data.teaching?.progress?.stepId === "complete");
       setHasUnfinishedTeaching(!!data.teaching && data.teaching.progress?.stepId !== "complete");
       setUserPlan(data.user_plan || "free");
       setIsAnonymous(data.is_anonymous ?? false);
@@ -847,6 +859,19 @@ export default function TopicIslandDetailPage() {
     };
   }, [setEntries, setGlossaryActiveWordId]);
 
+  // Wait for the island request so the first word exists before moving focus.
+  const hasWords = words.length > 0;
+  useEffect(() => {
+    if (loading || !hasWords || !showWordList) return;
+    const list = wordListRef.current;
+    if (!list) return;
+    const frame = requestAnimationFrame(() => {
+      list.focus({ preventScroll: true });
+      list.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, hasWords, islandId, showWordList]);
+
   if (loading) {
     return <AppPageLoading label={t("Loading topic island...")} />;
   }
@@ -1011,36 +1036,44 @@ export default function TopicIslandDetailPage() {
       return;
     }
 
-    // Smart selection: prioritize words that haven't been quizzed recently
-    const notRecentlyQuizzed = selectedWords.filter(
-      (w) => !recentlyQuizzedIds.has(w.id),
-    );
-    const recentlyQuizzed = selectedWords.filter((w) =>
-      recentlyQuizzedIds.has(w.id),
-    );
-
-    // If we have enough fresh words, use those; otherwise mix in some recent ones
-    let quizPool: Word[];
-    if (notRecentlyQuizzed.length >= 10) {
-      // Plenty of fresh words - use only those
-      quizPool = shuffleArray(notRecentlyQuizzed);
-    } else if (notRecentlyQuizzed.length > 0) {
-      // Mix fresh words with some recent ones
-      const freshCount = Math.min(notRecentlyQuizzed.length, 7);
-      const recentCount = Math.min(10 - freshCount, recentlyQuizzed.length);
-      quizPool = [
-        ...shuffleArray(notRecentlyQuizzed).slice(0, freshCount),
-        ...shuffleArray(recentlyQuizzed).slice(0, recentCount),
-      ];
-      quizPool = shuffleArray(quizPool); // Shuffle the combined set
+    let quizSet: Word[];
+    if (mode === "drag-drop") {
+      const round = matchingRound(selectedWords, recentlyQuizzedIds);
+      quizSet = round.chinese;
+      setShuffledEnglishWords(round.english);
+      if (round.resetRecent) setRecentlyQuizzedIds(new Set());
     } else {
-      // All words have been quizzed recently - reset and use all
-      quizPool = shuffleArray(selectedWords);
-      setRecentlyQuizzedIds(new Set()); // Clear the recently quizzed set
-    }
+      // Smart selection: prioritize words that haven't been quizzed recently
+      const notRecentlyQuizzed = selectedWords.filter(
+        (w) => !recentlyQuizzedIds.has(w.id),
+      );
+      const recentlyQuizzed = selectedWords.filter((w) =>
+        recentlyQuizzedIds.has(w.id),
+      );
 
-    // Take up to 10 words
-    const quizSet = quizPool.slice(0, Math.min(10, quizPool.length));
+      // If we have enough fresh words, use those; otherwise mix in some recent ones
+      let quizPool: Word[];
+      if (notRecentlyQuizzed.length >= 10) {
+        // Plenty of fresh words - use only those
+        quizPool = shuffleArray(notRecentlyQuizzed);
+      } else if (notRecentlyQuizzed.length > 0) {
+        // Mix fresh words with some recent ones
+        const freshCount = Math.min(notRecentlyQuizzed.length, 7);
+        const recentCount = Math.min(10 - freshCount, recentlyQuizzed.length);
+        quizPool = [
+          ...shuffleArray(notRecentlyQuizzed).slice(0, freshCount),
+          ...shuffleArray(recentlyQuizzed).slice(0, recentCount),
+        ];
+        quizPool = shuffleArray(quizPool); // Shuffle the combined set
+      } else {
+        // All words have been quizzed recently - reset and use all
+        quizPool = shuffleArray(selectedWords);
+        setRecentlyQuizzedIds(new Set()); // Clear the recently quizzed set
+      }
+
+      // Take up to 10 words
+      quizSet = quizPool.slice(0, 10);
+    }
 
     // Mark these words as recently quizzed
     setRecentlyQuizzedIds((prev) => {
@@ -1068,11 +1101,10 @@ export default function TopicIslandDetailPage() {
         quizSet.map(() => (Math.random() > 0.5 ? "zh-en" : "en-zh")),
       );
     } else {
-      // Reset drag-drop state and shuffle English words once
+      // Start with an empty board.
       setDropMatches({});
       setDraggedItem(null);
       setSelectedEnglishWord(null);
-      setShuffledEnglishWords(shuffleArray([...quizSet]));
     }
   };
 
@@ -1236,8 +1268,8 @@ export default function TopicIslandDetailPage() {
   const handleDragDropSubmit = () => {
     const answers: Record<string, boolean> = {};
     quizWords.forEach((word) => {
-      const match = dropMatches[word.hanzi];
-      answers[word.id] = match === word.english;
+      const match = quizWords.find(candidate => candidate.id === dropMatches[word.id]);
+      answers[word.id] = match?.english === word.english;
     });
     void finalizeQuiz(answers);
   };
@@ -1649,7 +1681,12 @@ export default function TopicIslandDetailPage() {
 
               {/* Words List / Loading State */}
               {words.length > 0 ? (
-                <div className="space-y-6">
+                <div id="words" ref={wordListRef} tabIndex={-1} role="region" aria-label="Island word list"
+                  className="scroll-mt-28 space-y-6 focus:outline-none">
+                  {showWordList && finishedLesson && <div className="rounded-2xl bg-[#edf7f1] px-5 py-4 text-[#1d604b]">
+                    <p className="text-sm font-semibold">✓ Lesson complete</p>
+                    <h2 className="mt-1 text-xl font-bold">Your island words</h2>
+                  </div>}
                   {(island?.word_target === 10 && isAnonymous
                     ? words.slice(0, 5)
                     : words
@@ -2087,7 +2124,7 @@ export default function TopicIslandDetailPage() {
                   )}
 
                   <div
-                    className={`p-6 ${
+                    className={`${quizMode === "drag-drop" ? "p-3 md:p-6" : "p-6"} ${
                       quizMode !== null || showQuizResults
                         ? "min-h-[600px] md:min-h-[680px]"
                         : ""
@@ -2130,8 +2167,7 @@ export default function TopicIslandDetailPage() {
                               Drag & Drop Matching
                             </h4>
                             <p className="text-sm text-gray-600">
-                              Match the island words without choosing or adding
-                              extra words.
+                              Match up to {MATCHING_ROUND_SIZE} random pairs from this island.
                             </p>
                           </button>
 
@@ -2433,7 +2469,7 @@ export default function TopicIslandDetailPage() {
                                 Drag & Drop Matching
                               </h4>
                               <p className="text-sm text-gray-600">
-                                Match up to 10 English words with their Chinese
+                                Match up to {MATCHING_ROUND_SIZE} English words with their Chinese
                                 translations
                               </p>
                             </button>
@@ -2614,7 +2650,7 @@ export default function TopicIslandDetailPage() {
                         </div>
                       ) : (
                         /* Drag & Drop Quiz */
-                        <div>
+                        <div ref={matchingBoard} className="scroll-mt-20">
                           <div className="mb-6 flex items-center justify-between">
                             <h3 className="text-lg font-semibold text-gray-900">
                               Match the pairs
@@ -2633,35 +2669,37 @@ export default function TopicIslandDetailPage() {
                               : "Drag English words to match with their Chinese translations"}
                           </p>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                          <div className="grid grid-cols-2 gap-3 md:gap-8 mb-6">
                             {/* Left column - Draggable English words (or tap-to-select on mobile) */}
-                            <div className="space-y-3">
+                            <div className="min-w-0 space-y-3">
                               <h4 className="text-sm font-semibold text-gray-700 mb-3">
                                 English
                               </h4>
                               {shuffledEnglishWords.map((word) => {
                                 const isUsed = Object.values(
                                   dropMatches,
-                                ).includes(word.english);
+                                ).includes(word.id);
                                 const isSelected =
                                   useTapMode &&
-                                  selectedEnglishWord === word.english;
+                                  selectedEnglishWord === word.id;
                                 const isDragging =
-                                  !useTapMode && draggedItem === word.english;
+                                  !useTapMode && draggedItem === word.id;
                                 return (
                                   <div
-                                    key={`en-${word.id}`}
+                                    key={`en-${word.id}`} data-testid="match-english"
                                     draggable={!useTapMode && !isUsed}
-                                    onDragStart={() =>
-                                      !isUsed && setDraggedItem(word.english)
-                                    }
+                                    onDragStart={(e) => {
+                                      e.dataTransfer.setData("application/x-island-word", word.id);
+                                      e.dataTransfer.effectAllowed = "move";
+                                      setDraggedItem(word.id);
+                                    }}
                                     onDragEnd={() => setDraggedItem(null)}
                                     onClick={() => {
                                       if (!useTapMode || isUsed) return;
                                       setSelectedEnglishWord((prev) =>
-                                        prev === word.english
+                                        prev === word.id
                                           ? null
-                                          : word.english,
+                                          : word.id,
                                       );
                                     }}
                                     role={useTapMode ? "button" : undefined}
@@ -2677,15 +2715,15 @@ export default function TopicIslandDetailPage() {
                                             ) {
                                               e.preventDefault();
                                               setSelectedEnglishWord((prev) =>
-                                                prev === word.english
+                                                prev === word.id
                                                   ? null
-                                                  : word.english,
+                                                  : word.id,
                                               );
                                             }
                                           }
                                         : undefined
                                     }
-                                    className={`p-4 rounded-lg border-2 transition-all ${
+                                    className={`min-h-16 md:min-h-[62px] flex items-center [overflow-wrap:anywhere] text-sm md:text-base p-2 md:p-4 rounded-lg border-2 transition-all ${
                                       isUsed
                                         ? "border-[var(--lingo-accent)] bg-[var(--lingo-accent-tint)] text-[var(--lingo-navy)] opacity-60 cursor-not-allowed"
                                         : isSelected || isDragging
@@ -2700,23 +2738,25 @@ export default function TopicIslandDetailPage() {
                             </div>
 
                             {/* Right column - Drop zones with Chinese words */}
-                            <div className="space-y-3">
+                            <div className="min-w-0 space-y-3">
                               <h4 className="text-sm font-semibold text-gray-700 mb-3">
                                 Chinese
                               </h4>
                               {quizWords.map((word) => {
-                                const hasMatch = !!dropMatches[word.hanzi];
+                                const hasMatch = !!dropMatches[word.id];
                                 return (
                                   <div
-                                    key={`zh-${word.id}`}
+                                    key={`zh-${word.id}`} data-testid="match-chinese"
                                     onDragOver={(e) =>
                                       !useTapMode && e.preventDefault()
                                     }
-                                    onDrop={() => {
-                                      if (!useTapMode && draggedItem) {
+                                    onDrop={(e) => {
+                                      e.preventDefault();
+                                      const id = e.dataTransfer.getData("application/x-island-word");
+                                      if (!useTapMode && quizWords.some(w => w.id === id) && !Object.values(dropMatches).includes(id)) {
                                         setDropMatches((prev) => ({
                                           ...prev,
-                                          [word.hanzi]: draggedItem,
+                                          [word.id]: id,
                                         }));
                                         setDraggedItem(null);
                                       }
@@ -2725,7 +2765,7 @@ export default function TopicIslandDetailPage() {
                                       if (useTapMode && selectedEnglishWord) {
                                         setDropMatches((prev) => ({
                                           ...prev,
-                                          [word.hanzi]: selectedEnglishWord,
+                                          [word.id]: selectedEnglishWord,
                                         }));
                                         setSelectedEnglishWord(null);
                                       }
@@ -2743,7 +2783,7 @@ export default function TopicIslandDetailPage() {
                                               e.preventDefault();
                                               setDropMatches((prev) => ({
                                                 ...prev,
-                                                [word.hanzi]:
+                                                [word.id]:
                                                   selectedEnglishWord,
                                               }));
                                               setSelectedEnglishWord(null);
@@ -2751,13 +2791,13 @@ export default function TopicIslandDetailPage() {
                                           }
                                         : undefined
                                     }
-                                    className={`p-4 rounded-lg border-2 min-h-[56px] flex items-center justify-between transition-all ${
+                                    className={`p-2 md:p-4 rounded-lg border-2 min-h-16 md:min-h-[62px] flex flex-wrap items-center justify-between gap-1 [overflow-wrap:anywhere] transition-all ${
                                       hasMatch
                                         ? "border-[var(--lingo-accent)] bg-[var(--lingo-accent-tint)] border-solid"
                                         : "border-dashed border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100"
                                     } ${useTapMode ? "cursor-pointer" : ""}`}
                                   >
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex min-w-0 flex-wrap items-center gap-1 md:gap-2">
                                       <span
                                         className={`font-medium ${hasMatch ? "text-[var(--lingo-navy)]" : "text-gray-900"}`}
                                       >
@@ -2774,16 +2814,17 @@ export default function TopicIslandDetailPage() {
                                         ({word.pinyin})
                                       </span>
                                     </div>
-                                    {dropMatches[word.hanzi] && (
-                                      <div className="flex items-center gap-2">
+                                    {dropMatches[word.id] && (
+                                      <div className="flex min-w-0 flex-wrap items-center gap-1 md:gap-2">
                                         <span className="text-sm font-medium text-[var(--lingo-navy)]">
-                                          {dropMatches[word.hanzi]}
+                                          {quizWords.find(candidate => candidate.id === dropMatches[word.id])?.english}
                                         </span>
                                         <button
-                                          onClick={() => {
+                                          onClick={(event) => {
+                                            event.stopPropagation();
                                             setDropMatches((prev) => {
                                               const newMatches = { ...prev };
-                                              delete newMatches[word.hanzi];
+                                              delete newMatches[word.id];
                                               return newMatches;
                                             });
                                           }}

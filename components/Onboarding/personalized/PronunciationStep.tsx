@@ -1,5 +1,5 @@
 "use client";
-import { playOnboardingTextToSpeech } from "@/lib/utils/tts";
+import { playOnboardingTextToSpeech } from "@/lib/onboarding/personalized/audio";
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, RotateCcw, Square, Volume2 } from "lucide-react";

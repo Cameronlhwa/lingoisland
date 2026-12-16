@@ -1,4 +1,8 @@
 "use client";
+import {usePassage} from "./Passage";
+import {RouteChart} from "./RouteChart";
+import ocean from "./Passage.module.css";
+import { Letter, POSTMARK_MS, TAKEOFF_MS, PLAN_REVEAL_MS } from "./Letter";
 import { MobilePlanPath } from "./MobilePlanPath";
 import { destinationFor } from "@/lib/onboarding/personalized/progress";
 
@@ -68,6 +72,12 @@ export function BuildingStep({
   }, [serverWork]);
 
   const view = buildingState(elapsed, serverDone, reduced);
+  const cue = usePassage();
+  const lastStage = useRef(0);
+  useEffect(()=>{
+    if(view.completedStages>lastStage.current)cue?.(view.done?"stamp":"tap");
+    lastStage.current=view.completedStages;
+  },[cue,view.completedStages,view.done]);
 
   useEffect(() => {
     if (!view.done || doneRef.current) return;
@@ -96,6 +106,9 @@ export function BuildingStep({
           ? "Your personalized plan is ready!"
           : "We’re adjusting your learning plan to help you learn Mandarin more efficiently."}
       </h1>
+      {cue && <div className={ocean.buildTrack} aria-hidden="true" data-testid={view.done?"watercolor-reward":"building-track"}>
+        {stages.map((stage,j)=><span key={stage} data-complete={j<view.completedStages} data-active={j===view.completedStages}/>)}
+      </div>}
       <ol
         className="mx-auto mt-8 flex max-w-sm flex-col gap-3"
         data-testid="building-stages"
@@ -104,7 +117,7 @@ export function BuildingStep({
           const complete = index < view.completedStages;
           const active = !complete && index === view.completedStages;
           return (
-            <li key={stage} className="flex items-center gap-3">
+            <li key={stage} data-complete={complete} className="flex items-center gap-3">
               <span
                 aria-hidden
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${active && !reduced ? "motion-safe:animate-pulse" : ""}`}
@@ -185,12 +198,18 @@ export function CommitmentStep({
   progress,
   track,
   defaultName,
-}: StepProps & { defaultName: string | null }) {
+  onSeal,
+}: StepProps & { defaultName: string | null; onSeal?: (origin: DOMRect) => void }) {
   const plan = useMemo(() => planFor(state.answers), [state.answers]);
   const reduced = usePrefersReducedMotion();
   const [name, setName] = useState(
     state.answers.commitment.name ?? defaultName ?? "",
   );
+  const cue = usePassage();
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => {
+    for (const timer of timers.current) window.clearTimeout(timer);
+  }, []);
   const [sealed, setSealed] = useState(false);
   const viewedRef = useRef(false);
 
@@ -217,17 +236,35 @@ export function CommitmentStep({
     { icon: MessageCircle, label: huahua },
   ];
 
-  const commit = () => {
-    if (sealed) return;
+  const commit = (origin?: DOMRect) => {
+    if (sealed || timers.current.length) return;
+    if (cue && origin) {
+      onSeal?.(origin);
+      if (reduced) cue("stamp");
+      else {
+        timers.current.push(window.setTimeout(() => cue("stamp"), 300));
+        timers.current.push(window.setTimeout(() => cue("turn"), POSTMARK_MS));
+        timers.current.push(window.setTimeout(() => cue("drop"), POSTMARK_MS + 470));
+        timers.current.push(window.setTimeout(() => cue("water"), TAKEOFF_MS));
+      }
+    }
     setSealed(true);
     const committedAt = new Date().toISOString();
     track(ONBOARDING_EVENTS.commitmentCompleted);
     update({ commitment: { name: trimmed || null, committedAt } });
-    window.setTimeout(
+    timers.current.push(window.setTimeout(
       () => next({ commitment: { name: trimmed || null, committedAt } }),
-      reduced ? 150 : 900,
-    );
+      reduced ? 150 : cue ? PLAN_REVEAL_MS : 900,
+    ));
   };
+
+  if (cue) return (
+    <Letter
+      name={name} setName={setName} milestone={milestone} summary={summary}
+      completed={Boolean(state.answers.firstLesson.completedAt)}
+      sealed={sealed} commit={commit}
+    />
+  );
 
   return (
     <StepFrame
@@ -320,7 +357,7 @@ export function CommitmentStep({
       </p>
       <PrimaryButton
         className="mt-6"
-        onClick={commit}
+        onClick={() => commit()}
         disabled={sealed}
         mobileSticky
         data-testid="commitment-cta"
@@ -411,6 +448,7 @@ export function ReflectStep({ state, next, back, progress, track, jumpTo }: Step
   const roadmap = useMemo(() => buildRoadmap(state.answers, plan), [state.answers, plan]);
   const path_ = useMemo(() => buildProgress(state.answers, plan, roadmap), [state.answers, plan, roadmap]);
   const summary = useMemo(() => answerSummary(state.answers, plan), [state.answers, plan]);
+  const passage=usePassage();
   const [explainOpen, setExplainOpen] = useState(false);
   const path = isBeginnerPath(state.answers) ? "beginner" : "learner";
   // Experiment: word counts on the chart only for the "test" variant.
@@ -440,7 +478,7 @@ export function ReflectStep({ state, next, back, progress, track, jumpTo }: Step
           next();
         }}
       >
-        Start my first lesson
+        {state.answers.onboardingVariant === "test" ? "Start my first lesson" : "I’m ready to get there"}
       </PrimaryButton>
       <TextButton className="mt-2" data-testid="reflect-explain" onClick={() => setExplainOpen(true)}>
         How did we work this out?
@@ -451,6 +489,18 @@ export function ReflectStep({ state, next, back, progress, track, jumpTo }: Step
   return (
     <StepFrame title={path_.headline} mobileTitle={`Your path to ${destinationFor(state.answers)}`} eyebrow="Your path" progress={progress} onBack={back}>
       <div data-testid="reflection" data-insight-source={insight.source}>
+        {passage ? <>
+          <RouteChart roadmap={roadmap} progress={path_} showNumbers={showNumbers}>
+            <div className={ocean.routine}>{state.answers.availability.minutes==="60_plus"?"60+":plan.minutesPerDay} min a day · {plan.daysVary?"Flexible schedule":plan.daysLabel==="every day"?"Every day":plan.daysLabel+" a week"}</div>
+          </RouteChart>
+
+          {path_.event && <EventNote event={path_.event}/>}
+          <details className="mt-4 rounded-xl border p-3" style={{borderColor:CARD_BORDER}}>
+           <summary className="cursor-pointer text-sm font-semibold" style={{color:NAVY}}>Why this plan fits you</summary>
+           <ul className="mt-2 space-y-2 text-sm" style={{color:MUTED}}>{path_.reasons.map(reason=><li key={reason.id}><strong>{reason.short}.</strong> {reason.tagline}</li>)}</ul>
+          </details>
+          <div className="mt-5">{actions}</div>
+        </> : <>
         {/* Phone (A1): chart card, then the reasons as a list. */}
         <div className="md:hidden" data-testid="reflect-mobile">
           <MobilePlanPath roadmap={roadmap} minutes={plan.minutesPerDay} goal={goalLabel(state.answers.goal.primary ?? "other")}/>
@@ -520,6 +570,7 @@ export function ReflectStep({ state, next, back, progress, track, jumpTo }: Step
             <div className="mt-6">{actions}</div>
           </div>
         </div>
+        </>}
       </div>
 
       {explainOpen ? (

@@ -1,10 +1,11 @@
+import { soundEffectsEnabled, setSoundEffectsEnabled } from "@/lib/audio/soundPreferences";
+import { stopInteractionSounds } from "@/lib/audio/interactionSounds";
 /** Only the live recording response opts in; restored attempts never celebrate. */
 export type CelebrationResult = { attemptId: string; overallScore: number | null; newlyScored?: boolean };
 
 export const CELEBRATION_THRESHOLD = 90;
 export const CELEBRATION_DURATION_MS = 1600;
 export const CELEBRATION_SOUND_URL = "/audio/pronunciation-fairy-dust.mp3";
-const SOUND_PREFERENCE_KEY = "lingo-celebration-sound";
 const celebratedAttempts = new Set<string>();
 
 /** Freshness is intentionally omitted from JSON/checkpoint persistence. */
@@ -24,14 +25,10 @@ export function claimCelebration(result: CelebrationResult): boolean {
   return true;
 }
 
-export function celebrationSoundEnabled(): boolean {
-  try { return window.localStorage.getItem(SOUND_PREFERENCE_KEY) !== "off"; }
-  catch { return true; }
-}
-
+export function celebrationSoundEnabled(): boolean { return soundEffectsEnabled(); }
 export function setCelebrationSoundEnabled(enabled: boolean): void {
-  try { window.localStorage.setItem(SOUND_PREFERENCE_KEY, enabled ? "on" : "off"); } catch { /* Storage is optional. */ }
-  if (!enabled) stopCelebrationSound();
+  setSoundEffectsEnabled(enabled);
+  if (!enabled) { stopCelebrationSound(); stopInteractionSounds(); }
 }
 
 let audioContext: AudioContext | null = null;
@@ -67,6 +64,7 @@ export function stopCelebrationSound(): void {
 }
 
 export async function playCelebrationSound(): Promise<void> {
+  stopInteractionSounds();
   stopCelebrationSound();
   if (!celebrationSoundEnabled()) return;
   const version = playbackVersion;

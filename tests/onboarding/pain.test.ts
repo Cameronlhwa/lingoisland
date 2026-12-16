@@ -26,7 +26,7 @@ function withLevel(selfReport: OnboardingAnswers["level"]["selfReport"], extra: 
 describe("pain-first step order", () => {
   it("asks vocab, experience, pains and reviews before availability for learners", () => {
     const steps = stepsFor(withLevel("few_words"));
-    assert.deepEqual(steps.slice(0, 9), [
+    assert.deepEqual(steps.slice(0, 10), [
       "goal",
       "interests",
       "level",
@@ -34,6 +34,7 @@ describe("pain-first step order", () => {
       "vocab_advanced",
       "experience",
       "using_pain",
+      "timing",
       "learning_pain",
       "reviews",
     ]);
@@ -80,7 +81,17 @@ describe("pain-first step order", () => {
 
   it("needs both a pain and a timing answer", () => {
     const partial = { ...initialState(NOW), answers: withLevel("few_words", { usingPain: { keys: ["stay_quiet"], timing: null, upcomingText: null } }) };
-    assert.equal(isStepComplete("using_pain", partial), false);
+    assert.equal(isStepComplete("using_pain", partial), true);
+    assert.equal(isStepComplete("timing",partial),false);
+    assert.equal(previousStep("timing",partial.answers),"using_pain");
+    const state={...initialState(NOW,"test"),answers:withLevel("new",{
+      usingPain:partial.answers.usingPain,
+      vocabBasic:{shownIds:["wo"],selectedIds:[],noneKnown:true},
+      vocabAdvanced:{shownIds:[],selectedIds:[],noneKnown:false,skipped:true},
+    })};
+    assert.equal(resumeStep(state),"timing");
+    state.answers.usingPain.timing="this_month";
+    assert.equal(resumeStep(state),"learning_pain");
   });
 
   it("resumes a saved state from before this change at the first new question", () => {

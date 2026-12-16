@@ -4,6 +4,7 @@ import {createTestingSession,SESSION_COOKIE} from "../../lib/testing/auth";
 import {PREVIEW_STORAGE_KEY,previewStorageKey} from "../../lib/testing/config";
 import {initialState,LOCAL_STORAGE_KEY} from "../../lib/onboarding/personalized/flow";
 import {finishFirstLesson} from "./helpers/firstLesson";
+test.beforeEach(async({page})=>{await page.route("**/*",r=>new URL(r.request().url()).hostname==="localhost"?r.continue():r.abort());});
 const env=readFileSync(".env.local","utf8");
 const secret=process.env.TESTING_SESSION_SECRET??env.match(/^TESTING_SESSION_SECRET=(.+)$/m)?.[1]?.trim()??"";
 async function authorised(page:Page){test.skip(!secret,"Local testing login is not configured");await page.context().addCookies([{name:SESSION_COOKIE,value:createTestingSession(secret),domain:"localhost",path:"/",httpOnly:true,sameSite:"Strict"}]);}
@@ -35,7 +36,7 @@ test("preview reaches the real lesson and paywall presentation without real chec
  await page.route("**/api/stripe/checkout",r=>{checkouts++;return r.fulfill({json:{error:"Not allowed"},status:500});});
  const state=initialState(new Date(),"test"),a=state.answers;
  a.goal.primary="travel";a.interests.keys=["restaurants"];a.level.selfReport="new";a.vocabBasic={shownIds:["wo"],selectedIds:[],noneKnown:true};a.vocabAdvanced={shownIds:[],selectedIds:[],noneKnown:false,skipped:true};a.usingPain={keys:["want_to_improve"],timing:"ongoing",upcomingText:null};a.learningPain={keys:[],hesitations:["dont_know_where_start"]};a.availability={minutes:"10",days:"5",session:null};
- for(const step of ["goal","interests","level","vocab_basic","vocab_advanced","using_pain","learning_pain","reviews","building","reflect"] as const)state.events[step]={completed_at:state.updatedAt};
+ for(const step of ["goal","interests","level","vocab_basic","vocab_advanced","using_pain","timing","learning_pain","reviews","building","reflect"] as const)state.events[step]={completed_at:state.updatedAt};
  await page.addInitScript(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:PREVIEW_STORAGE_KEY,state});
  await page.goto("/admin/testing");await page.getByRole("button",{name:"Open onboarding flow"}).click();await expect(page.getByTestId("course-placement")).toBeVisible();await finishFirstLesson(page);
  await page.getByLabel("Your first name").fill("Tester");await page.getByTestId("commitment-cta").click();await expect(page.getByTestId("conversation-paywall")).toBeVisible();
@@ -68,7 +69,7 @@ test("mini-course picker fits phones and keeps its controls accessible",async({p
  await authorised(page);await page.goto("/admin/testing");
  const {default:AxeBuilder}=await import("@axe-core/playwright");
  await page.addStyleTag({content:"*,*::before,*::after{transition:none!important;animation:none!important;}"});
- await expect(page.getByTestId("mini-course-picker").getByRole("button")).toHaveCount(6);
+ await expect(page.getByTestId("mini-course-picker").getByRole("button")).toHaveCount(7);
  for(const width of [1280,390,320]){
   await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   const results=await new AxeBuilder({page}).include("main").withTags(["wcag2a","wcag2aa"]).analyze();expect(results.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.failureSummary)}))).toEqual([]);
@@ -86,4 +87,37 @@ test("drag reply preview selector uses separate saved progress and the real test
  expect(saved.answers.dragReplyVariant).toBe("test");
  expect(Object.keys(saved.answers.firstLesson.writingResponses).some(key=>key.endsWith(":drag"))).toBe(true);
  expect(await page.evaluate(key=>localStorage.getItem(key),PREVIEW_STORAGE_KEY)).toBeNull();
+});
+
+test("short preview opens all six lessons, resumes on a phone and isolates reset",async({page})=>{
+ test.setTimeout(65000);
+ await authorised(page);
+ let progressCalls=0;
+ await page.route("**/api/onboarding/progress**",r=>{progressCalls++;return r.abort()});
+ await page.goto("/admin/testing");
+ await page.evaluate(key=>localStorage.setItem(key,"standard sentinel"),PREVIEW_STORAGE_KEY);
+ await page.getByTestId("course-variant").selectOption("test");
+ await expect(page.getByTestId("mini-course-picker").getByRole("button")).toHaveCount(6);
+ await expect(page.getByTestId("drag-reply-variant")).toHaveCount(0);
+ await page.getByTestId("mini-course-goal").selectOption("work");
+ const levels=["new","few_words","simple_sentences","basic_conversations","familiar_topics","complex_topics"];
+ for(let i=0;i<levels.length;i++){
+  const level=levels[i];
+  await page.getByTestId("preview-course-"+level).click();
+  await expect(page.getByTestId("first-lesson")).toHaveAttribute("data-lesson-id","short-v1-"+(i+1)+"-work");
+  await expect(page.getByTestId("course-placement")).toHaveCount(0);
+  await expect(page.getByTestId("island-route")).toBeVisible();
+  await page.getByRole("button",{name:"Testing",exact:true}).click();
+ }
+ await page.reload();
+ await expect(page.getByTestId("course-variant")).toHaveValue("test");
+ await page.getByLabel(/Use phone preview/).check();
+ await page.getByRole("button",{name:"Open onboarding flow"}).click();
+ const frame=page.frameLocator('iframe[title="Mobile onboarding preview"]');
+ await expect(frame.getByTestId("first-lesson")).toHaveAttribute("data-lesson-id","short-v1-6-work");
+ expect(await frame.locator("html").evaluate(el=>el.clientWidth)).toBe(390);
+ await page.getByRole("button",{name:"Reset test run"}).click();
+ await expect(frame.getByTestId("onboarding-step")).toHaveAttribute("data-step","goal");
+ expect(await page.evaluate(key=>localStorage.getItem(key),PREVIEW_STORAGE_KEY)).toBe("standard sentinel");
+ expect(progressCalls).toBe(0);
 });

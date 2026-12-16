@@ -1,5 +1,6 @@
 "use client";
 
+import JourneyCelebrations from "@/components/journey/JourneyCelebrations";
 import { useState, createContext, useContext, useMemo, useEffect, useCallback } from "react";
 import { TbMap2 } from "react-icons/tb";
 import { PiBookOpenTextLight } from "react-icons/pi";
@@ -410,6 +411,7 @@ export default function AppLayoutClient({
       {/* Progress Island upgrade modal: global across all app pages; auto-appears when quiz or topic-island actions hit a 10-review milestone */}
       <OnboardingProvider>
         <SidebarContext.Provider value={sidebarContextValue}>
+          <JourneyCelebrations />
           <OnboardingRedirect />
           <OnboardingUpgradeGate />
           <CheckoutSuccessHandler />

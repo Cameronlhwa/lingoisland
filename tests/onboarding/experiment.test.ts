@@ -10,12 +10,12 @@ test("only explicit test selects mini-lesson onboarding",()=>{
 });
 test("flag-off default preserves the production learner sequence",()=>{
  const a=emptyAnswers();a.level.selfReport="few_words";
- assert.deepEqual(stepsFor(a),["goal","interests","level","experience","using_pain","learning_pain","reviews","availability","building","reflect","commitment","paywall"]);
+ assert.deepEqual(stepsFor(a),["goal","interests","level","experience","using_pain","timing","learning_pain","reviews","availability","building","reflect","commitment","paywall"]);
  assert.equal(nextStep("level",a),"experience");assert.equal(nextStep("reflect",a),"commitment");
 });
 test("control beginners skip experience and unpaid practice",()=>{
  const a=emptyAnswers();a.level.selfReport="new";
- assert.deepEqual(stepsFor(a),["goal","interests","level","using_pain","learning_pain","reviews","availability","building","reflect","commitment","paywall"]);
+ assert.deepEqual(stepsFor(a),["goal","interests","level","using_pain","timing","learning_pain","reviews","availability","building","reflect","commitment","paywall"]);
  assert.equal(canVisit("first_lesson",initialState(new Date())),false);
 });
 test("mini-course test assignment includes vocabulary assessment and the first lesson",()=>{

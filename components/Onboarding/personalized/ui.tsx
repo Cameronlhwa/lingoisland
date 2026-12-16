@@ -1,5 +1,8 @@
 "use client";
 
+import {usePassage} from "./Passage";
+import ocean from "./Passage.module.css";
+import {Voyage,useIslandMotion} from "./IslandMotion";
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, ChevronLeft } from "lucide-react";
 import AppLogo from "@/components/app/AppLogo";
@@ -28,10 +31,10 @@ export function usePrefersReducedMotion() {
   return reduced;
 }
 
-export function Shell({ children, wide = false }: { children: ReactNode; wide?: boolean | "xl" }) {
+export function Shell({ children, wide = false, passage=false }: { passage?:boolean; children: ReactNode; wide?: boolean | "xl" }) {
   return (
     <div
-      className={`${styles.shell} relative flex min-h-[100dvh] flex-col items-center overflow-x-hidden px-3 py-3 sm:px-4 sm:py-10`}
+      className={`${styles.shell} ${passage?ocean.shell:""} relative flex min-h-[100dvh] flex-col items-center overflow-x-hidden px-3 py-3 sm:px-4 sm:py-10`}
       style={{ fontFamily: FONT_BODY, background: "#fffaf3" }}
     >
       <div
@@ -48,7 +51,7 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
         }}
       />
       <div className={`${styles.content} relative z-10 flex w-full flex-col items-center`}>
-        <div className={`${styles.logo} mb-2 sm:mb-6`}>
+        <div className={`${styles.logo} ${passage?ocean.brand:""} mb-2 sm:mb-6`}>
           <AppLogo />
         </div>
         <main
@@ -73,9 +76,9 @@ export function LiveRegion({ message }: { message: string }) {
 }
 
 export function ProgressBar({ index, total }: { index: number; total: number }) {
+  const motion=useIslandMotion();
   const percent = Math.round((index / Math.max(1, total)) * 100);
-  return (
-    <div className="flex items-center gap-3">
+  const bar = (
       <div
         role="progressbar"
         aria-label="Onboarding progress"
@@ -91,6 +94,15 @@ export function ProgressBar({ index, total }: { index: number; total: number }) 
           style={{ width: `${percent}%`, background: GREEN }}
         />
       </div>
+  );
+  return (
+    <div className="flex items-center gap-3">
+      {motion ? (
+        <div className="relative flex-1">
+          <Voyage index={index} total={total}/>
+          {bar}
+        </div>
+      ) : bar}
       <span className="shrink-0 text-xs font-medium tabular-nums" style={{ color: MUTED }}>
         {index} of {total}
       </span>
@@ -129,6 +141,7 @@ export function StepFrame({
   /** Keep an accessible heading when an activity already has a visible header. */
   hideTitle?: boolean;
 }) {
+  const passage=usePassage();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: false });
@@ -136,7 +149,7 @@ export function StepFrame({
   return (
     <section className={styles.frame} aria-labelledby={titleId ?? "onboarding-step-title"}>
       {header}
-      <div className={`${styles.navigation} flex items-center gap-2`}>
+      {!passage && <div className={`${styles.navigation} flex items-center gap-2`}>
         {onBack ? (
           <button
             type="button"
@@ -153,7 +166,7 @@ export function StepFrame({
             <ProgressBar index={progress.index} total={progress.total} />
           </div>
         ) : null}
-      </div>
+      </div>}
       {eyebrow ? (
         <p className="mt-5 text-xs font-bold uppercase tracking-wide" style={{ color: GREEN }}>
           {eyebrow}

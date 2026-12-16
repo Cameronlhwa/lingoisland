@@ -60,3 +60,16 @@ test("blank JSON-mode output recovers once with consistent history and no JSON f
   assert.equal(calls,2);assert.equal(reply.message,"我也喜欢，你喜欢热的还是冰的？");
  } finally {stub.mock.restore();if(previous===undefined)delete process.env.DEEPSEEK_API_KEY;else process.env.DEEPSEEK_API_KEY=previous;}
 });
+
+test("HSK 1 opener survives repeated out-of-level optional hints without exposing them",async()=>{
+ const {createVocabularyPolicy}=await import("../../lib/journey/teaching/vocabularyPolicy");
+ const vocabularyPolicy=createVocabularyPolicy("A0",["银行"]);
+ const choice=(message:string)=>({choices:[{finish_reason:"stop",message:{content:JSON.stringify({message,suggestions:["创业初期的融资渠道","好"]})}}]});
+ await withProvider(choice("你去银行吗？"),async()=>{
+  const reply=await generateLearnChat({...input,vocabularyPolicy});
+  assert.deepEqual(reply,{message:"你去银行吗？",suggestions:["好"]});
+ });
+ await withProvider(choice("创业初期的融资渠道？"),async()=>{
+  await assert.rejects(generateLearnChat({...input,vocabularyPolicy}),ChatProviderError);
+ });
+});

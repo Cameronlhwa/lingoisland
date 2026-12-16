@@ -24,7 +24,7 @@ export function CoursePlacementGate({answers,tier,onSave,onBack,children}:{answe
   setPlacement(next);
   if(next.status==="ready"){
    const chosen=makeBudgetCourse(next.tier,goal,next.variant,answers);
-   onSave({...EMPTY_FIRST_LESSON,lessonId:chosen.id,coursePlacement:next,vocabularyKnownIds:chosen.match.filter(w=>next.evidence[w.id]===true).map(w=>w.id),vocabularyChecked:true});
+   onSave({...EMPTY_FIRST_LESSON,startingPointVariant:answers.firstLesson.startingPointVariant,lessonId:chosen.id,coursePlacement:next,vocabularyKnownIds:chosen.match.filter(w=>next.evidence[w.id]===true).map(w=>w.id),vocabularyChecked:true});
   } else onSave({...answers.firstLesson,coursePlacement:next});
  };
  const visible=placementWordsToShow(placement);

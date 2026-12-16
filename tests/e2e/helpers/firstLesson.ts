@@ -19,7 +19,7 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
   await expect(root.or(familiarity).or(placement)).toBeVisible({timeout:30000});
   if(await placement.isVisible()){
     const tier=Number(await placement.getAttribute("data-course-tier")) as CourseTier;
-    const storageKey=page.url().includes("/admin/testing")?previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control")):"lingo_onboarding_v2";
+    const storageKey=page.url().includes("/admin/testing")?previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_course_variant")==="test"?"test":"control")):"lingo_onboarding_v2";
     const answers=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).answers,storageKey);
     const course=makeBudgetCourse(tier,answers.goal.primary??"other",Number(await placement.getAttribute("data-course-variant")),answers);
     await page.getByTestId("vocabulary-know-none").click();
@@ -28,7 +28,7 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
   }
   if(await familiarity.isVisible()) {await page.getByRole("button",{name:"I know all of these"}).click();await page.getByRole("button",{name:"Continue",exact:true}).click();}
   await expect(root).toBeVisible();
-  const storageKey = page.url().includes("/admin/testing") ? previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control")) : "lingo_onboarding_v2";
+  const storageKey = page.url().includes("/admin/testing") ? previewStorageKey(await page.evaluate(()=>localStorage.getItem("lingo_testing_first_level_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_drag_reply_variant")==="test"?"test":"control"),await page.evaluate(()=>localStorage.getItem("lingo_testing_course_variant")==="test"?"test":"control")) : "lingo_onboarding_v2";
   const storedAnswers = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).answers, storageKey);
   const lesson = updatedFirstLesson(storedAnswers) ?? (storedAnswers.firstLesson.templatePlan ? compileTemplate(storedAnswers.firstLesson.templatePlan) : getLessonById((await root.getAttribute("data-lesson-id"))!) ?? (storedAnswers.firstLesson.generated ? personalizedLesson(storedAnswers.firstLesson.generated, storedAnswers) : null));
   if (!lesson) throw new Error("Missing authored lesson");
@@ -99,6 +99,7 @@ export async function advanceLesson(page: Page, until = "complete", press: (loca
                   await expect(page.getByTestId("sentence-warmup")).toContainText(alternative.sentence.hanzi);
                 }
               }
+              if(until==="warmup-speaking")return;
               await press(page.getByTestId("warmup-skip-speaking"));
             }
             if(practice.task?.combineFacts){

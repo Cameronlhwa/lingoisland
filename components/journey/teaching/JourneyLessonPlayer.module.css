@@ -30,8 +30,6 @@
 .activity { min-width: 0; border: 1px solid #e8e8de; border-radius: 26px; padding: 28px 34px; background: #fff; box-shadow: 0 8px 32px #39492e05, 0 1px 3px #39492e03; outline: none; }
 .step { animation: arrive .3s ease-out both; }
 .player button:focus-visible, .player textarea:focus-visible { outline: 2px solid var(--lesson-green); outline-offset: 4px; }
-/* Keep the shared activities visually consistent within the journey player. */
-.activity :global(button.text-white) { background: #246b54 !important; box-shadow: 0 3px 8px #246b5418 !important; min-height: 50px; border-radius: 14px; }
 .activity :global(textarea) { border-color: #dce4d9; background: #fdfefa; transition: border-color .18s; }
 .alert { margin-bottom: 20px; border: 1px solid #e8cfa5; border-radius: 14px; background: #fff8ec; padding: 16px; font-size: 14px; }
 .complete { text-align: center; padding: 24px 0; }
@@ -56,13 +54,16 @@
 /* Conversation uses a contained message thread so the reply bar stays in reach. */
 .activity.chatActivity { padding: 0; overflow: hidden; }
 .chat { display: flex; flex-direction: column; height: 590px; height: clamp(480px, calc(100dvh - 300px), 640px); }
-.chatHeader { display: flex; align-items: center; gap: 11px; padding: 18px 24px; border-bottom: 1px solid #eceee5; }
+.chatHeader { flex-shrink: 0; display: flex; align-items: center; gap: 11px; padding: 18px 24px; border-bottom: 1px solid #eceee5; }
 .chatAvatar { width: 38px; height: 38px; }
 .chatHeader h2 { font-size: 17px; font-weight: 750; margin: 0; }
 .chatHeader p { font-size: 11px; color: var(--lesson-muted); margin: 3px 0 0; }
-.chatFinish { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 5px 8px; color: var(--lesson-green); font-size: 11px; font-weight: 650; border-radius: 9px; }
-.chatFinish:hover:not(:disabled) { background: #edf4e9; }
-.chatMission { margin: 0; padding: 11px 24px; border-bottom: 1px solid #eceee5; background: #fafbf6; color: #64735f; font-size: 12px; line-height: 1.6; }
+.chatCompletion { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #dce5d8; background: #f0f6ed; }
+.chatCompletion h3 { margin: 0 0 4px; color: #315e49; font-size: 14px; font-weight: 700; }
+.chatCompletion p { margin: 0; color: #536b5d; font-size: 12px; line-height: 1.5; }
+.chatFinish { display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; gap: 7px; min-height: 44px; padding: 11px 17px; color: #fff; background: var(--lesson-green); font-size: 13px; font-weight: 650; border-radius: 10px; }
+.chatFinish:hover:not(:disabled) { background: #1b5743; }
+.chatMission { flex-shrink: 0; margin: 0; padding: 11px 24px; border-bottom: 1px solid #eceee5; background: #fafbf6; color: #64735f; font-size: 12px; line-height: 1.6; }
 .chatThread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
 .chatMessage { display: flex; flex-direction: column; max-width: 80%; flex-shrink: 0; }
 .chatIncoming { align-self: flex-start; align-items: flex-start; }
@@ -91,11 +92,12 @@
 @media (max-width: 600px) {
   .chatPlayer .headerInner { padding: 14px 16px 16px; }
   .chatPlayer .title { font-size: 22px; margin: 12px 0 16px; }
-  .chat { height: max(360px, calc(100svh - 315px)); }
+  .chat { height: max(540px, calc(100svh - 260px)); }
   .chatHeader { padding: 13px 15px; gap: 9px; }
   .chatHeader p { display: none; }
   .chatHeader h2 { font-size: 16px; }
-  .chatFinish { font-size: 10px; gap: 3px; padding: 5px; }
+  .chatCompletion { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 15px max(14px, env(safe-area-inset-bottom)); }
+  .chatFinish { width: 100%; }
   .chatMission { padding: 10px 16px; font-size: 11px; }
   .chatThread { padding: 17px 15px; gap: 15px; }
   .chatMessage { max-width: 91%; }
