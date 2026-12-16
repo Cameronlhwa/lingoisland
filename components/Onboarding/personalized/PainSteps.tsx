@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ONBOARDING_EVENTS } from "@/lib/onboarding/personalized/analytics";
 import { isBeginnerPath } from "@/lib/onboarding/personalized/flow";
-import { CUSTOM_TEXT_MAX, normalizeCustomText } from "@/lib/onboarding/personalized/goals";
+import { normalizeCustomText } from "@/lib/onboarding/personalized/goals";
 import {
   CUSTOM_PAIN_KEY,
   CUSTOM_PAIN_MAX,
@@ -12,19 +12,18 @@ import {
   LEARNING_PAIN_OPTIONS,
   NO_PAIN_KEY,
   TIMING_OPTIONS,
-  timingHasEvent,
   togglePick,
-  upcomingPlaceholder,
   usingPainOptionsFor,
   usingPainTitle,
   type HesitationKey,
   type LearningPainKey,
-  type TimingKey,
   type UsingPainKey,
 } from "@/lib/onboarding/personalized/painPoints";
+import { usePassage } from "./Passage";
+import { Together } from "./Together";
 import { SocialProofIntro } from "./SocialProofIntro";
 import type { StepProps } from "./stepTypes";
-import { CARD_BORDER, FieldError, NAVY, OptionCard, PrimaryButton, SectionLabel, StepFrame } from "./ui";
+import { CARD_BORDER, FieldError, NAVY, OptionCard, PrimaryButton, StepFrame, usePrefersReducedMotion } from "./ui";
 
 const INPUT =
   "w-full min-h-[48px] rounded-xl border bg-white px-4 py-3 text-[15px] focus:outline-none focus-visible:ring-2";
@@ -60,15 +59,13 @@ export function ExperienceStep({ state, update, next, back, progress, track }: S
   );
 }
 
-export function UsingPainStep({ state, update, next, back, progress, track }: StepProps) {
+export function UsingPainStep({ state, update, next, back, progress }: StepProps) {
   const goal = state.answers.goal.primary;
   const { keys, timing, upcomingText } = state.answers.usingPain;
   const customText = state.answers.usingPain.customText ?? null;
-  const [text, setText] = useState(upcomingText ?? "");
   const [painText, setPainText] = useState(customText ?? "");
   const [error, setError] = useState<string | null>(null);
   const options = usingPainOptionsFor(goal);
-  const showEvent = timingHasEvent(timing);
 
   const toggle = (key: UsingPainKey) => {
     const picked = togglePick(keys, key, undefined, NO_PAIN_KEY);
@@ -79,23 +76,13 @@ export function UsingPainStep({ state, update, next, back, progress, track }: St
     setError(null);
     update({ usingPain: { keys: picked, timing, upcomingText, customText } });
   };
-  const chooseTiming = (key: TimingKey) =>
-    update({ usingPain: { keys, timing: key, upcomingText: timingHasEvent(key) ? upcomingText : null, customText } });
-
   const wantsCustom = keys.includes(CUSTOM_PAIN_KEY);
   const customReady = !wantsCustom || Boolean(normalizeCustomText(painText, CUSTOM_PAIN_MAX));
-  const ready = keys.length > 0 && timing !== null && customReady;
+  const ready = keys.length > 0 && customReady;
   const submit = () => {
     if (!ready) return;
-    const normalized = showEvent ? normalizeCustomText(text) : null;
     const custom = wantsCustom ? normalizeCustomText(painText, CUSTOM_PAIN_MAX) : null;
-    track(ONBOARDING_EVENTS.usingPainSelected, {
-      pains: keys,
-      timing,
-      has_upcoming_text: Boolean(normalized),
-      has_custom_pain: Boolean(custom),
-    });
-    next({ usingPain: { keys, timing, upcomingText: normalized, customText: custom } });
+    next({ usingPain: { keys, timing, upcomingText: null, customText: custom } });
   };
 
   return (
@@ -131,47 +118,30 @@ export function UsingPainStep({ state, update, next, back, progress, track }: St
       ) : null}
       <FieldError message={error} />
 
-      <div className="mt-5 sm:mt-7">
-        <SectionLabel id="timing-label">When&rsquo;s the next time you&rsquo;ll need it?</SectionLabel>
-        <select aria-labelledby="timing-label" data-testid="timing-select" value={timing ?? ""} onChange={event => chooseTiming(event.target.value as TimingKey)} className="mt-2.5 min-h-[48px] w-full rounded-xl border bg-white px-3 text-base sm:hidden" style={{borderColor:CARD_BORDER,color:NAVY}}>
-          <option value="" disabled>Choose a time</option>
-          {TIMING_OPTIONS.map(option=><option key={option.key} value={option.key}>{option.label}</option>)}
-        </select>
-        <div role="group" aria-labelledby="timing-label" className="mt-2.5 hidden grid-cols-3 gap-2.5 sm:grid">
-          {TIMING_OPTIONS.map((option) => (
-            <OptionCard
-              key={option.key}
-              compact
-              mobileTile
-              testId={`timing-${option.key}`}
-              selected={timing === option.key}
-              onSelect={() => chooseTiming(option.key)}
-              title={<><span className="sm:hidden">{option.key === "upcoming_event" ? "A trip or event" : option.key === "ongoing" ? "Every week" : option.key === "no_date" ? "No date yet" : option.label}</span><span className="hidden sm:inline">{option.label}</span></>}
-            />
-          ))}
-        </div>
-      </div>
-
-      {showEvent ? (
-        <div className="mt-6">
-          <label htmlFor="upcoming-text" className="text-[15px] font-bold" style={{ color: NAVY }}>
-            What&rsquo;s coming up? (optional)
-          </label>
-          <input
-            id="upcoming-text"
-            value={text}
-            maxLength={CUSTOM_TEXT_MAX}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={upcomingPlaceholder(goal)}
-            className={`${INPUT} mt-2`}
-            style={{ borderColor: CARD_BORDER, color: NAVY }}
-          />
-        </div>
-      ) : null}
-
       <PrimaryButton mobileSticky className="mt-8" disabled={!ready} onClick={submit} data-testid="continue">
         Continue
       </PrimaryButton>
+    </StepFrame>
+  );
+}
+
+export function TimingStep({state, update, next, back, progress, track}: StepProps) {
+  const answer = state.answers.usingPain;
+  return (
+    <StepFrame title="When’s the next time you’ll need it?" progress={progress} onBack={back}>
+      <div role="group" aria-labelledby="onboarding-step-title" className="grid gap-2.5">
+        {TIMING_OPTIONS.map(option => (
+          <OptionCard key={option.key} compact testId={`timing-${option.key}`}
+            selected={answer.timing === option.key}
+            onSelect={() => update({usingPain:{...answer,timing:option.key,upcomingText:null}})}
+            title={option.label} />
+        ))}
+      </div>
+      <PrimaryButton mobileSticky className="mt-8" disabled={!answer.timing} data-testid="continue" onClick={()=>{
+        if(!answer.timing)return;
+        track(ONBOARDING_EVENTS.usingPainSelected,{pains:answer.keys,timing:answer.timing,has_upcoming_text:false,has_custom_pain:Boolean(answer.customText)});
+        next({usingPain:{...answer,upcomingText:null}});
+      }}>Continue</PrimaryButton>
     </StepFrame>
   );
 }
@@ -242,12 +212,30 @@ export function LearningPainStep({ state, update, next, back, progress, track }:
   );
 }
 
-export function ReviewsStep({ state, next, back, progress, track }: StepProps) {
+export function ReviewsStep({ state, next, back, progress, track, fromChallenge }: StepProps & {fromChallenge?:boolean}) {
+  const cue = usePassage();
+  const reduced = usePrefersReducedMotion();
+  const [intro, setIntro] = useState(() => Boolean(cue && fromChallenge && !window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+  const [leaving, setLeaving] = useState(false);
+  const showingIntro = intro && !reduced;
   const viewedRef = useRef(false);
+
   useEffect(() => {
-    if (viewedRef.current) return;
+    if (!showingIntro) return;
+    const timer = leaving ? window.setTimeout(() => setIntro(false), 550)
+      : window.setTimeout(() => setLeaving(true), 3050);
+    return () => window.clearTimeout(timer);
+  }, [showingIntro, leaving]);
+
+  useEffect(() => {
+    if (showingIntro || viewedRef.current) return;
     viewedRef.current = true;
+    if (leaving) document.getElementById("onboarding-step-title")?.focus({preventScroll:true});
     track(ONBOARDING_EVENTS.reviewsViewed, { path: isBeginnerPath(state.answers) ? "beginner" : "learner" });
-  }, [state.answers, track]);
-  return <SocialProofIntro answers={state.answers} progress={progress} onBack={back} onContinue={() => next()} />;
+  }, [showingIntro, leaving, state.answers, track]);
+
+  return <>
+    {showingIntro && <Together answers={state.answers} leaving={leaving} showReviews={()=>setLeaving(true)} />}
+    {(!showingIntro || leaving) && <SocialProofIntro answers={state.answers} progress={progress} onBack={back} onContinue={() => next()} />}
+  </>;
 }

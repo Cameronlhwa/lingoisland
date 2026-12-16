@@ -1,0 +1,537 @@
+.journey {
+  position: relative;
+}
+.painting {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.welcome,
+.catch {
+  position: relative;
+  max-width: 350px;
+  margin: 0 auto 18px;
+}
+.welcome {
+  max-width: 248px;
+}
+.catch {
+  margin-top: 18px;
+}
+.hull {
+  transform-origin: 1360px 951px;
+  animation: rock 3.1s ease-in-out;
+}
+.face {
+  transform-origin: 1360px 859px;
+  animation: look 3.1s ease-in-out;
+}
+.grip {
+  transform-origin: 1316px 895px;
+  animation: pull 3.1s ease-in-out;
+}
+.line {
+  transform-origin: 1175px 783px;
+  animation: counter 3.1s ease-in-out;
+}
+.arm {
+  transform-origin: 1385px 884px;
+  animation: brace 3.1s ease-in-out;
+}
+.ring {
+  transform-origin: 1097px 960px;
+  animation: ripple 3.1s ease-out;
+  opacity: 0;
+}
+@keyframes rock {
+  42% {
+    transform: translateY(3px) rotate(-1deg);
+  }
+  60% {
+    transform: translateY(-4px) rotate(1deg);
+  }
+}
+@keyframes look {
+  35%,
+  43% {
+    transform: rotate(-8deg) translate(-3px, 2px);
+  }
+  56%,
+  68% {
+    transform: rotate(8deg) translate(3px, -2px);
+  }
+  80% {
+    transform: rotate(-2deg);
+  }
+}
+@keyframes pull {
+  42% {
+    transform: rotate(-3deg);
+  }
+  56%,
+  65% {
+    transform: rotate(13deg);
+  }
+  82% {
+    transform: rotate(-2deg);
+  }
+}
+@keyframes counter {
+  42% {
+    transform: rotate(3deg);
+  }
+  56%,
+  65% {
+    transform: rotate(-12deg);
+  }
+  82% {
+    transform: rotate(2deg);
+  }
+}
+@keyframes brace {
+  42% {
+    transform: rotate(-4deg);
+  }
+  56%,
+  66% {
+    transform: rotate(16deg);
+  }
+}
+@keyframes ripple {
+  40% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  46% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+.route {
+  display: block;
+  position: absolute;
+  inset: 0 4px;
+  pointer-events: none;
+}
+.route i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fffcf3;
+  border: 2px solid #9cbfaf;
+  transform: translate(-50%, -50%);
+}
+.route i[data-earned="true"] {
+  background: #ffcc66;
+  border-color: #956536;
+}
+.marker,
+.hop {
+  position: absolute;
+  top: 50%;
+  width: 27px;
+  height: 29px;
+  transform: translate(-50%, -65%);
+  background: url("/brand/wordmark.png") -31px -30px / 330px auto no-repeat;
+  clip-path: ellipse(49% 49%);
+  border-radius: 50%;
+}
+.hop {
+  animation: hop 0.74s ease-out;
+}
+@keyframes hop {
+  0% {
+    transform: translate(-100%, -65%) rotate(-24deg);
+  }
+  45% {
+    transform: translate(-60%, -96%) rotate(12deg);
+  }
+  72% {
+    transform: translate(-50%, -56%);
+  }
+}
+.journey:has([data-step="reflect"]) .marker,
+.journey:has([data-step="reflect"]) .hop {
+  animation: stamp 0.7s ease-out;
+}
+.prize {
+  position: absolute;
+  z-index: 1;
+  width: 84px;
+  height: 84px;
+  pointer-events: none;
+  animation: reward 1.25s both;
+}
+.catch .prize {
+  position: absolute;
+  top: 18%;
+  left: 21%;
+  scale: 0.76;
+  transform-origin: center;
+}
+
+.prize i,
+.prize b {
+  position: absolute;
+  display: block;
+}
+.souvenir {
+  position: absolute;
+  inset: 0 -21px 0;
+  overflow: hidden;
+  border: 4px solid #fffdf6;
+  border-radius: 8px;
+  background: #fff9e7;
+  box-shadow: 0 6px 12px #78451333;
+  transform: rotate(-7deg);
+  animation: unfold 0.57s both;
+}
+.horizon,
+.ribbon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.horizon {
+  background: url("/onboarding/journey-island-v2.webp") left 92%/310% auto
+    no-repeat;
+  animation: swell 1.25s ease-out both;
+}
+.check {
+  stroke-dasharray: 1;
+  animation: writeCheck 0.34s 0.25s both;
+  filter: drop-shadow(0px 1px 1px white);
+}
+@keyframes writeCheck {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes unfold {
+  0% {
+    transform: rotate(17deg) scale(0.4);
+  }
+  66% {
+    transform: rotate(-12deg) scale(1.09);
+  }
+}
+@keyframes swell {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1.01);
+  }
+}
+.journey [data-step] h1::before {
+  background: transparent url("/onboarding/journey-island-v2.webp") 100%
+    98%/240px auto no-repeat !important;
+  border-radius: 0 !important;
+  mask-image: radial-gradient(ellipse, #000 49%, transparent 75%);
+}
+.prize i {
+  inset: 0;
+}
+.prize b {
+  left: 37px;
+  top: 0;
+  width: 11px;
+  height: 17px;
+  background: #e6a23d;
+  clip-path: polygon(
+    50% 0,
+    64% 36%,
+    100% 50%,
+    64% 64%,
+    50% 100%,
+    36% 64%,
+    0 50%,
+    36% 36%
+  );
+  animation: star 0.86s both;
+}
+.prize i:nth-child(even) b {
+  background: #48af9c;
+  animation-delay: 0.09s;
+}
+@keyframes star {
+  0% {
+    opacity: 0;
+  }
+  32% {
+    opacity: 1;
+    transform: translateY(-26px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-54px) rotate(42deg);
+  }
+}
+@keyframes stamp {
+  0% {
+    scale: 0.3;
+    rotate: -20deg;
+  }
+  65% {
+    scale: 1.12;
+    rotate: 6deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes reward {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.55);
+  }
+  18%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+@media (max-width: 639px) {
+  .welcome {
+    max-width: 176px;
+    margin-bottom: 16px;
+  }
+  .catch {
+    max-width: 295px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey *,
+  .prize,
+  .prize * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .prize {
+    display: none;
+  }
+  .catch .prize {
+    display: block;
+    scale: 0.58;
+  }
+}
+
+.postcard {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: 52px;
+  height: 42px;
+  transform: translate(-50%, -55%);
+  animation: collect 1.6s both;
+  pointer-events: none;
+}
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 3px solid white;
+  outline: 1px dashed #b48143;
+  border-radius: 9px;
+  background: #fff9ec url("/onboarding/journey-island-v2.webp") 2% 87%/196px
+    auto no-repeat;
+  box-shadow: 0 3px 5px #77431a20;
+}
+.postcard[data-postcard="palm"] .art {
+  background-position: 5% 80%;
+  background-size: 233px auto;
+}
+.postcard[data-postcard="boat"] .art {
+  background-position: 99% 92%;
+  background-size: 196px auto;
+}
+.gleam {
+  position: absolute;
+  right: -9px;
+  top: -12px;
+  color: #ed9b28;
+  font-size: 21px;
+  animation: stamp 0.5s both;
+}
+@keyframes collect {
+  0% {
+    opacity: 0;
+    transform: translate(-95%, -55%) rotate(-18deg) scale(0.35);
+  }
+  25%,
+  66% {
+    opacity: 1;
+    transform: translate(-50%, -55%) rotate(7deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -55%) scale(0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .postcard {
+    display: none;
+  }
+  .journey .hop,
+  .journey .marker {
+    animation: none !important;
+  }
+  .catch .prize {
+    opacity: 1;
+  }
+}
+
+.journey [data-testid="painted-guide"] {
+  display: block;
+  aspect-ratio: 1;
+  mask-image: radial-gradient(ellipse, #000 57%, transparent 73%);
+}
+
+.catchOfDay,
+.finale {
+  display: block;
+  position: relative;
+  pointer-events: none;
+  flex: none;
+  isolation: isolate;
+}
+.catchOfDay {
+  width: clamp(105px, 16vw, 158px);
+  float: right;
+  margin: 0 0 4px 12px;
+}
+.finale {
+  width: min(83%, 265px);
+  margin: 4px auto 16px;
+}
+.seascape {
+  display: block;
+  overflow: hidden;
+  border-radius: 44% 56% 52% 48% / 67% 61% 39% 33%;
+  animation: land 660ms both;
+}
+.seascape .painting * {
+  animation-duration: 1.35s;
+}
+.swoop {
+  position: absolute;
+  left: 15%;
+  top: 4%;
+  width: 28%;
+  filter: drop-shadow(1px 2px 0 #6e491526);
+  animation: land 0.51s 0.18s both;
+}
+.swoop path {
+  stroke-dasharray: 1;
+  animation: writeCheck 0.39s 0.18s both;
+}
+.catchOfDay i,
+.finale i {
+  position: absolute;
+  top: 15%;
+  font: normal 21px/1 Georgia;
+  color: #f1a82c;
+  animation: spray 1.2s both;
+  opacity: 0;
+}
+.catchOfDay i:nth-child(even),
+.finale i:nth-child(even) {
+  top: 43%;
+  color: #35a18a;
+  font-size: 16px;
+}
+@keyframes spray {
+  0% {
+    opacity: 0;
+    transform: translateY(9px) scale(0.2);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-21px) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) rotate(75deg);
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(0.45) rotate(-9deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.07) rotate(4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.journey :global(.lesson-correct),
+.journey :global([data-testid="lesson-build"]) > div:has(> .catchOfDay) {
+  display: flow-root;
+  overflow-wrap: anywhere;
+  scroll-margin-bottom: 96px;
+}
+@media (max-width: 460px) {
+  .catchOfDay {
+    width: 116px;
+    margin: 0 auto 6px;
+    float: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seascape .painting *,
+  .swoop path {
+    animation: none !important;
+  }
+}
+.chapter {
+  display: block;
+  overflow: hidden;
+  border-radius: 48% 52% 40% 46% / 62% 63% 35% 39%;
+  mask-image: radial-gradient(
+    ellipse closest-side,
+    black 83%,
+    transparent 101%
+  );
+  pointer-events: none;
+}
+.chapter {
+  width: clamp(134px, 21vh, 210px);
+  margin: 6px auto -6px;
+}
+.journey [data-island-scene] svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-height: 720px) {
+  .chapter {
+    width: 116px;
+  }
+}
+.journey .chapter ~ h1::before {
+  display: none;
+}
+.journey .chapter ~ h1:not(:global(.sr-only)),
+.journey .chapter ~ h1:not(:global(.sr-only)) + p {
+  padding-left: 0;
+  min-height: 0;
+}

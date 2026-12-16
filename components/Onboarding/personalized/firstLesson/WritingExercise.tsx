@@ -1,7 +1,8 @@
 "use client";
+import {PaintedGuide} from "../IslandMotion";
 import {DragReply} from "./DragReply";
 import {SentenceWarmup} from "./SentenceWarmup";
-import {say} from "./lessonSpeech";
+import {useLessonSpeech} from "./lessonSpeech";
 import Image from "next/image";
 import taskStyles from "./WritingExercise.module.css";
 import {pinyin} from "pinyin-pro";
@@ -15,6 +16,7 @@ import styles from "./ConversationPrompt.module.css";
 import {Feedback} from "./LessonActivities";
 export type WritingContext={dragReplyVariant?:"control"|"test";tier:number;goal:string;variant:number;interestKeys:string[];lessonId:string} | {islandId:string};
 export function WritingExercise({practice,value,context,stepId,onChange,onComplete,onMistake,onUnavailable,ensureSession,warmupValue="",onWarmupChange,dragValue="",onDragChange}:{practice:WritingPractice;dragValue?:string;onDragChange?:(text:string)=>void;ensureSession?:()=>Promise<boolean>;warmupValue?:string;onWarmupChange?:(text:string)=>void;value:string;context:WritingContext;stepId:string;onChange:(text:string)=>void;onComplete:()=>void;onMistake:(id:string)=>void;onUnavailable:()=>void}){
+  const say=useLessonSpeech();
  const [result,setResult]=useState<WritingGrade|null>(null),[busy,setBusy]=useState(false),[showHint,setShowHint]=useState(false);
  const [showPinyin,setShowPinyin]=useState(false),[showMeaning,setShowMeaning]=useState(false);
  const facts=practice.task?.combineFacts;
@@ -30,6 +32,7 @@ export function WritingExercise({practice,value,context,stepId,onChange,onComple
   const controller=new AbortController();requestRef.current=controller;setBusy(true);setResult(null);
   const timer=setTimeout(()=>controller.abort(),20000);
   try{
+   if(process.env.NODE_ENV==="development" && location.pathname==="/local-review")throw Error("Offline preview");
    const response=await fetch("islandId" in context ? `/api/topic-islands/${encodeURIComponent(context.islandId)}/lesson-writing` : "/api/onboarding/writing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...context,stepId,answer:value}),signal:controller.signal});
    const grade=await response.json();
    if(requestRef.current!==controller)return;
@@ -49,7 +52,7 @@ export function WritingExercise({practice,value,context,stepId,onChange,onComple
   <h3 className="sr-only">{practice.task?.title ?? "Write in Mandarin"}</h3>
   <div className={`${styles.panel} ${taskStyles.panel}`}>
    <div className={`${styles.dialogue} ${taskStyles.dialogue}`}>
-    <Image src="/onboarding/huahua/04-follow-the-exchange.png" alt="Huahua" width={1254} height={1254} sizes="(max-width: 639px) 48px, 64px" className={`${styles.avatar} ${taskStyles.avatar}`}/>
+    <PaintedGuide alt="Huahua" className={`${styles.avatar} ${taskStyles.avatar}`}><Image src="/onboarding/huahua/04-follow-the-exchange.png" alt="Huahua" width={1254} height={1254} sizes="(max-width: 639px) 48px, 64px" className={`${styles.avatar} ${taskStyles.avatar}`}/></PaintedGuide>
     <div className={`${styles.bubble} ${taskStyles.bubble}`}>{facts?<div id="writing-task-context" data-testid="combine-facts"><p className="mb-2 text-sm font-normal" style={{color:MUTED}}>Combine these two ideas:</p><ul className="list-disc space-y-2 pl-5">{facts.map(fact=><li key={fact.hanzi}><span lang="zh-CN" className={taskStyles.question}>{fact.hanzi}</span>{showPinyin&&<p className={taskStyles.questionHelp}>{fact.pinyin}</p>}</li>)}</ul></div>:<><p id="writing-task-context" lang={question?"zh-CN":undefined} className={taskStyles.question}>{question?.hanzi ?? practice.task?.context ?? practice.prompt}</p>{question&&showPinyin&&<p className={taskStyles.questionHelp}>{question.pinyin}</p>}</>}</div>
    </div>
   </div>

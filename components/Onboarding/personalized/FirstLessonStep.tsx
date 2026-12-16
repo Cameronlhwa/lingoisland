@@ -1,10 +1,14 @@
 "use client";
+import {useLessonProgress,usePassage} from "./Passage";
+import {observeShown} from "./observeShown";
 import {useAnalytics} from "@/lib/posthog/client";
 import {useStartingPointVariant,useIsOnboardingPreview} from "./OnboardingExperiment";
 import {SKIP_STARTING_POINT_FLAG} from "@/lib/onboarding/personalized/experiment";
 import {startingPointVariant,lessonWithoutStartingPoint} from "@/lib/onboarding/personalized/firstLesson/startingPoint";
 import { stopTextToSpeech } from "@/lib/utils/tts";
+import {useIslandMotion} from "./IslandMotion";
 import { LessonRecap } from "./firstLesson/LessonRecap";
+import { LessonMission } from "./firstLesson/LessonMission";
 import {LessonIntroImage} from "./firstLesson/LessonIntroImage";
 import chatStyles from "./firstLesson/LessonChat.module.css";
 import { ChatSituation } from "./firstLesson/ChatSituation";
@@ -86,6 +90,8 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   const [chatError, setChatError] = useState(false);
   const [typing, setTyping] = useState(false);
   const [xpBurst, setXpBurst] = useState(0);
+  const graphics=useIslandMotion();
+  const cue=usePassage();
   const [celebration,setCelebration] = useState(0);
   const recorder = useRef<PcmRecorderHandle | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,6 +126,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     progressRef.current = value; setProgress(value); update({ firstLesson: value });
     const delta = lessonXpTotal(value) - lessonXpTotal(previous);
     if (delta > 0) {
+      cue?.("stamp");
       setXpBurst(delta); if (xpTimer.current) clearTimeout(xpTimer.current);
       xpTimer.current = setTimeout(() => setXpBurst(0), 1600);
       track(ONBOARDING_EVENTS.firstLessonXp, { lesson_id: lesson.id, xp_key: xpKey, xp_total: lessonXpTotal(value) });
@@ -262,6 +269,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   const progressIndex = beginnerRounds && roundPhase ? 1 + roundFraction * (phases.indexOf("frame") - 1) : Math.max(0, phaseIndex);
   const percentage = lesson.curriculum ? curriculumProgress(lesson, progress) : phase === "complete" ? 100 : Math.round((progressIndex + (phase === "frame" && conceptSteps.length ? conceptIndex / conceptSteps.length : 0)) / (phases.length - 1) * 100);
   const xp = lessonXpTotal(progress);
+  useLessonProgress(percentage);
   const simplePhrase = !hasWordBreakdown(lesson.sentenceWords, lesson.transferBuild.result);
   let title = phase === "vocabulary" ? (progress.vocabularyChecked ? "A few words, then a little practice." : "Let’s build on what you know.") : phase === "teach_first" && lesson.template ? (teaching.length===1 && teaching[0].hanzi===lesson.build.result.hanzi ? "A useful way to say it." : "Learn the pieces you’ll use.") : phase === "chat" && lesson.template ? lesson.outcome : phase === "frame" && simplePhrase ? "Use it in a conversation." : phase === "note" ? lesson.curriculum?.note.title ?? "Remember this" : phase === "frame" && lesson.curriculum ? "Discover the pattern. Then use it." : phase === "intro" ? lesson.outcome : phase === "chat" ? `Your mission: ${lesson.mission.toLowerCase()}.` : phase === "complete" ? lesson.completionLine : phase === "prepare" && lesson.template ? (lesson.chat.huahua.hanzi.includes("？") ? "Understand Huahua’s question." : "Understand Huahua’s message.") : HEADINGS[phase]?.[0] ?? "Practice with Huahua";
   let subtitle = phase === "vocabulary" ? "Learn only the words you need, up to three at a time." : phase === "prepare" && lesson.template ? "A short explanation, then your conversation." : phase === "frame" && simplePhrase ? "A short phrase can do a lot." : phase === "intro" ? lesson.situation : HEADINGS[phase]?.[1];
@@ -312,26 +320,28 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     track(ONBOARDING_EVENTS.firstLessonAlreadyKnew, { lesson_id: lesson.id });
   };
   return <div onClickCapture={prepareCelebrationSound} onPointerDownCapture={prepareCelebrationSound} className="onboarding-mini-lesson" data-testid="first-lesson" data-lesson-id={lesson.id} data-lesson-phase={phase} data-teaching-index={teachingIndex}>
-    {celebration > 0 && <CorrectCelebration key={celebration}/>}
+    {celebration > 0 && !(graphics&&phase==="complete") && <CorrectCelebration edge key={celebration}/>}
     <style jsx global>{`
       @keyframes lesson-arrive { from { transform: translateY(6px) scale(.97); } to { transform: translateY(0) scale(1); } }
       @media (prefers-reduced-motion: no-preference) {
         .onboarding-mini-lesson .lesson-message, .onboarding-mini-lesson .lesson-correct { animation: lesson-arrive .22s ease-out both; }
       }
     `}</style>
-    <StepFrame hideTitle={writingTask || chatting || (phase === "note" && lesson.id.startsWith("likes-"))} compact={chatting || (phase === "frame" && Boolean(lesson.curriculum))} key={phase === "frame" && conceptStep ? `${phase}:${conceptStep.id}` : phase} title={title} subtitle={chatting || writingTask ? undefined : subtitle} onBack={null} header={<div ref={heading} tabIndex={-1} className="outline-none">
-        <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold" style={{ color: MUTED }}><button type="button" disabled={recording || busy} onClick={() => { if (phase === "intro") back?.(); else if (phase === "frame" && conceptIndex > 0) save({grammarIndex:conceptIndex-1,grammarStepId:conceptSteps[conceptIndex-1].id}); else if (phase === "short_question" && afterChatIndex > 0) save({afterChatStepId:afterChatSteps[afterChatIndex-1].id}); else { const index = phases.indexOf(phase); go(phases[Math.max(0, index - 1)]); } }} aria-label={phase === "intro" ? "Back to your plan" : "Previous lesson step"} className="flex min-h-11 items-center gap-1"><ChevronLeft size={16} aria-hidden />Back</button><span>{phase === "complete" ? "Complete" : chatting ? "Chat with Huahua" : "Your first lesson"}</span><span data-testid="lesson-xp">{xp} / {LESSON_XP_TOTAL} XP</span></div>
-        <div role="progressbar" aria-label="Lesson progress" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} className={`${chatting ? "mb-4" : "mb-5"} h-2 overflow-hidden rounded-full`} style={{ background: "#E7F0F6" }}><div className="h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-500" style={{ background: GREEN, transform: `scaleX(${percentage / 100})` }} /></div>
+    <StepFrame hideTitle={writingTask || chatting || (phase === "note" && lesson.id.startsWith("likes-"))} compact={chatting || (phase === "frame" && Boolean(lesson.curriculum))} key={phase === "frame" && conceptStep ? `${phase}:${conceptStep.id}` : phase} title={title} subtitle={chatting || writingTask || (cue && phase === "intro") ? undefined : subtitle} onBack={null} header={<div ref={heading} tabIndex={-1} className="outline-none">
+        <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold" style={{ color: MUTED }}><button type="button" disabled={recording || busy} onClick={() => { if (phase === "intro") back?.(); else if (phase === "frame" && conceptIndex > 0) save({grammarIndex:conceptIndex-1,grammarStepId:conceptSteps[conceptIndex-1].id}); else if (phase === "short_question" && afterChatIndex > 0) save({afterChatStepId:afterChatSteps[afterChatIndex-1].id}); else { const index = phases.indexOf(phase); go(phases[Math.max(0, index - 1)]); } }} aria-label={phase === "intro" ? "Back to your plan" : "Previous lesson step"} className="flex min-h-11 items-center gap-1"><ChevronLeft size={16} aria-hidden />Back</button><span>{phase === "complete" ? "Complete" : chatting ? "Chat with Huahua" : "Your first lesson"}</span><span data-testid="lesson-xp" key={graphics?xp:0}>{xp} / {LESSON_XP_TOTAL} XP</span></div>
+        {!cue&&<div role="progressbar" aria-label="Lesson progress" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} className={`${chatting ? "mb-4" : "mb-5"} h-2 overflow-hidden rounded-full`} style={{ background: "#E7F0F6" }}><div className="h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-500" style={{ background: GREEN, transform: `scaleX(${percentage / 100})` }} /></div>}
       </div>}>
       {xpBurst > 0 && <p role="status" className="mb-3 text-center text-sm font-bold motion-safe:animate-bounce" style={{ color: GREEN }}>+{xpBurst} XP</p>}
       {audioUnavailable && <p role="status" className="mb-4 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: CARD_BORDER, color: MUTED }}>Audio is unavailable here. Text and meaning hints will help you keep practicing.</p>}
       <div key={`${lesson.id}-${phase}`} data-testid={phase === "intro" ? "lesson-intro" : undefined}>
       {phase === "intro" && <>
+        {cue ? <LessonMission lesson={lesson} notice={progress.coursePlacement?.notice} known={progress.vocabularyKnownIds} staged={staged && !shortCourse} /> : <>
         {progress.coursePlacement?.notice && <p role="status" className="mb-4 rounded-2xl p-3 text-sm" style={{background:SKY_PALE,color:GREEN}}>{progress.coursePlacement.notice}</p>}
         <LessonIntroImage goal={answers.goal.primary}/>
         <p className="my-4 text-sm sm:hidden" style={{color:NAVY}}>Learn useful words, build a sentence, then try it with Huahua.</p>
         <ul className="my-5 hidden space-y-3 text-sm sm:block" style={{ color: NAVY }}>{[lesson.template?.tier && lesson.template.tier >= 4 ? "Learn a useful way to express yourself" : lesson.route === "work" ? "Expand your work vocabulary" : lesson.route === "travel" ? "Build vocabulary for your next trip" : "Find words to connect with others", "Turn new words into a sentence you can use", "Put it into practice with Huahua, your personalized Mandarin companion"].map(text => <li key={text} className="flex items-center gap-2"><Check size={17} style={{ color: GREEN }} aria-hidden />{text}</li>)}</ul>
         <p data-testid="lesson-learning-budget" className="text-center text-xs" style={{ color: MUTED }}>{shortCourse ? "Learn the words · One pattern · One short conversation" : progress.coursePlacement ? (lesson.match.some(w=>!progress.vocabularyKnownIds?.includes(w.id)) ? `${lesson.match.filter(w=>!progress.vocabularyKnownIds?.includes(w.id)).length} new words and expressions · ${staged ? "Two useful patterns" : "One useful grammar family"}` : staged ? "Familiar words · Two useful patterns to practise" : "Familiar words · One useful pattern to practise") : "About 5–8 minutes · Extra practice is optional"}</p>
+        </>}
         <PrimaryButton className="mt-6" mobileSticky data-testid="lesson-start" onClick={() => go(staged && !shortCourse ? "frame" : lesson.curriculum ? "vocabulary" : "teach_first", {}, staged ? "meaning" : undefined)}>Let’s learn</PrimaryButton>
         {!lesson.curriculum && <TextButton className="mt-2" data-testid="lesson-already-know" onClick={switchLesson}>{progress.usedAlternative || (!alternative && !onAlternative) ? "Practice this in context" : "I already know this"}</TextButton>}
       </>}
@@ -431,6 +441,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       />}
       {phase === "note" && lesson.curriculum && <div data-testid="lesson-note">{lesson.id.startsWith("likes-") ? <LessonRecap title={lesson.curriculum.note.title} text={lesson.curriculum.note.text}/> : <p className="whitespace-pre-line rounded-2xl p-5 text-base leading-relaxed" style={{background:SKY_PALE}}>{lesson.curriculum.note.text}</p>}<PrimaryButton className="mt-6" mobileSticky data-testid="lesson-note-continue" onClick={finish}>Complete my lesson</PrimaryButton></div>}
       {phase === "complete" && <div data-testid="lesson-complete">
+        {graphics&&celebration>0&&<CorrectCelebration finish key={celebration}/>}
         {compactCompletion ? <>
           <p className="mb-5 flex items-center justify-center gap-2 text-base font-bold" style={{color:GREEN}}><Check size={22} aria-hidden/>Mission complete · {xp} XP</p>
           <div className="grid gap-3">
@@ -468,6 +479,10 @@ function TemplateFirstLessonStep(props: StepProps & { ensureSession: () => Promi
   const currentKey=useRef(key);currentKey.current=key;
   const savePlan=(plan: ReturnType<typeof fallbackTemplatePlan>,alternative=false)=>update({firstLesson:{...EMPTY_FIRST_LESSON,lessonId:`template-${plan.templateId}`,templatePlan:plan,selectionKey:plan.key,usedAlternative:alternative}});
   const load=async(excluded:string[]=[])=>{
+    if(process.env.NODE_ENV==="development" && location.pathname==="/local-review"){
+      savePlan(fallbackTemplatePlan(answers));
+      return;
+    }
     controller.current?.abort();const abort=new AbortController();controller.current=abort;setLoading(true);setConfirmed([]);
     const timer=setTimeout(()=>abort.abort(),19000);
     try{
@@ -504,16 +519,23 @@ function TemplateFirstLessonStep(props: StepProps & { ensureSession: () => Promi
 /** Placement confirms prerequisites before a bounded, authored course begins. */
 export function FirstLessonStep(props: StepProps & { ensureSession: () => Promise<boolean> }) {
  const tier=updatedLessonLevel(props.state.answers);
- const assigned=useStartingPointVariant(),preview=useIsOnboardingPreview(),{captureEvent}=useAnalytics();
- const variant=startingPointVariant(props.state.answers,assigned);
+ const shortFlag=useStartingPointVariant();
+ const assigned=shortFlag;
+ const preview=useIsOnboardingPreview(),{captureEvent}=useAnalytics();
+ const variant=startingPointVariant(props.state.answers,assigned??"control");
  const exposed=useRef(false);
  useEffect(()=>{
-  if(!tier)return;
+  if(!tier||!assigned||preview||assigned!==variant)return;
   // Resumed lessons that predate this experiment are not new exposures.
   if(props.state.answers.firstLesson.lessonId&&props.state.answers.firstLesson.startingPointVariant===undefined)return;
   if(variant==="control"&&props.state.answers.firstLesson.startingPointVariant===undefined)props.update({firstLesson:{...props.state.answers.firstLesson,startingPointVariant:variant}});
-  if(!preview&&!exposed.current){exposed.current=true;captureEvent("$experiment_exposure",{"$feature_flag":SKIP_STARTING_POINT_FLAG,"$feature_flag_response":variant});}
- },[tier,variant,preview,captureEvent,props.state.answers.firstLesson,props.update]);
+  if(exposed.current)return;
+  const selector=variant==="test"?'[data-testid="first-lesson"]':'[data-testid="course-placement"]';
+  return observeShown(document.querySelector(selector),()=>{
+   exposed.current=true;
+   captureEvent("$experiment_exposure",{"$feature_flag":SKIP_STARTING_POINT_FLAG,"$feature_flag_response":variant});
+  });
+ },[tier,variant,assigned,preview,captureEvent,props.state.answers.firstLesson,props.update]);
  if(!tier)return <TemplateFirstLessonStep {...props}/>;
  if(variant==="test")return <DirectFirstLesson {...props} tier={tier}/>;
  return <CoursePlacementGate key={`${tier}:${props.state.answers.goal.primary}:${props.state.answers.firstLevelVariant??"control"}`} answers={props.state.answers} tier={tier} onBack={props.back} onSave={firstLesson=>props.update({firstLesson})}>

@@ -1,4 +1,5 @@
 "use client";
+import {PaintedGuide} from "../IslandMotion";
 import Image from "next/image";
 import { pinyin } from "pinyin-pro";
 import { ArrowDown, ArrowRight } from "lucide-react";
@@ -61,7 +62,7 @@ export function TeachingSlide({ card, onUnavailable, progressLabel }: { card: Gr
     {progressLabel && <p className={styles.mobileProgress}>{progressLabel}</p>}
     <div className={styles.lesson}>
       <div className={styles.mascot} aria-hidden="true">
-        <Image src={`/onboarding/huahua/${ASSETS[card.format]}`} alt="" width={1254} height={1254} sizes="(max-width: 639px) 56px, 144px" className={styles.character}/>
+        <PaintedGuide alt="" className={styles.character}><Image src={`/onboarding/huahua/${ASSETS[card.format]}`} alt="" width={1254} height={1254} sizes="(max-width: 639px) 56px, 144px" className={styles.character}/></PaintedGuide>
       </div>
       <div className={styles.examples}>
         {card.examples.map((example, index) => <div key={`${card.id}-${index}`}>

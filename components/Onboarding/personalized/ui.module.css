@@ -73,3 +73,5 @@
   .shell .mobileAction { position: fixed; z-index: 40; left: 0; right: 0; bottom: var(--keyboard-offset, 0px); display: flex; justify-content: center; margin: 0 !important; border-top: 0; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); }
   .shell .mobileAction > button { min-height: 52px; border-radius: 12px; font-size: 16px; }
 }
+
+@media(max-width:639px){.navigation :global([role="progressbar"]) {min-width:0} .navigation :global(div:has(> [data-testid="island-route"])) + span {display:none}}

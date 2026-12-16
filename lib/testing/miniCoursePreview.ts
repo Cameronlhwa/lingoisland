@@ -12,6 +12,15 @@ export const MINI_COURSE_PREVIEWS: readonly { level: SelfReportKey; title: strin
  { level: "complex_topics", title: "Discuss different views", concepts: "观点 · 角度 · two-sided discussion" },
 ];
 
+export const SHORT_COURSE_PREVIEWS: typeof MINI_COURSE_PREVIEWS = [
+ { level: "new", title: "Say what you like", concepts: "我喜欢 · likes and preferences" },
+ { level: "few_words", title: "Show a skill", concepts: "会 · learned skills" },
+ { level: "simple_sentences", title: "Make a plan", concepts: "能 · availability" },
+ { level: "basic_conversations", title: "Compare two options", concepts: "比 · 更" },
+ { level: "familiar_topics", title: "Combine two facts", concepts: "除了…以外，还…" },
+ { level: "complex_topics", title: "Explain both sides", concepts: "一方面…另一方面…" },
+];
+
 /** A fresh, local-only test profile. Normal onboarding never calls this shortcut. */
 export function miniCoursePreview(level: SelfReportKey, goal: GoalKey, now = new Date(), firstLevel: FirstLevelVariant = "control"): OnboardingState {
  const state = initialState(now, "test"), a = state.answers;

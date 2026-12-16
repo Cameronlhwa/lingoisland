@@ -53,6 +53,7 @@ function classifyError(message: string, status?: number): RecordErrorKind {
 
 export default function RecordButton({
   sessionId,
+  playbackOnly = false,
   scoreAudio,
   unitType,
   targetText,
@@ -72,6 +73,7 @@ export default function RecordButton({
   onRetryConsumed,
 }: {
   sessionId: string;
+  playbackOnly?: boolean;
   scoreAudio?: (blob:Blob)=>Promise<ScoreResult>;
   compact?: boolean;
   unitType: UnitType;
@@ -124,6 +126,7 @@ export default function RecordButton({
   const submitBlob = async (blob: Blob) => {
     lastBlob.current = blob;
     onRecorded?.(blob);
+    if (playbackOnly) return;
     setScoring(true);
     try {
       if(scoreAudio){const result=await scoreAudio(blob);if(alive.current)onScored(markFreshScore(result));return;}

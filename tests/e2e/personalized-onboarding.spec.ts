@@ -138,8 +138,8 @@ async function pains(page: Page, level: string) {
   }
   await heading(page, /what usually happens/);
   await page.locator("[data-testid^=pain-]").first().click();
-  if (await page.getByTestId("timing-select").isVisible()) await page.getByTestId("timing-select").selectOption("ongoing");
-  else await page.getByTestId("timing-ongoing").click();
+  await page.getByTestId("continue").click();
+  await page.getByTestId("timing-ongoing").click();
   await next(page);
   await heading(page, /hardest about learning so far|held you back from starting/);
   await page.locator("[data-testid^=learning-pain-], [data-testid^=hesitation-]").first().click();
@@ -163,7 +163,7 @@ async function availability(page: Page, minutes = "10", days = "5") {
   await heading(page, /How much time can you/);
   await page.getByTestId(`minutes-${minutes}`).click();
   await page.getByTestId(`days-${days}`).click();
-  if (Number(minutes) >= 30 || minutes.startsWith("60")) await page.getByTestId("session-auto").click();
+  await expect(page.locator('[data-testid^="session-"]')).toHaveCount(0);
   await next(page);
 }
 
@@ -302,7 +302,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("button", { name: "Back" }).click();
       await heading(page, /How much time can you/);
       await page.getByTestId("minutes-30").click();
-      await page.getByTestId("session-short_sessions").click();
+      await expect(page.getByTestId("continue")).toBeEnabled();
       await next(page);
       await confirmReflection(page);
       await finishFirstLesson(page);

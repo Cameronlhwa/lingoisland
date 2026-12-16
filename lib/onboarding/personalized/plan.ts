@@ -51,7 +51,7 @@ export function daysFor(key: DaysKey | null | undefined) {
   return DAYS_OPTIONS.find((option) => option.key === key)?.days ?? 3;
 }
 
-/** The session-split question appears only for 30 minutes or more. */
+/** Honor legacy pacing choices on longer days. New plans use automatic pacing. */
 export function needsSessionPreference(key: MinutesKey | null | undefined) {
   return minutesFor(key) >= 30;
 }

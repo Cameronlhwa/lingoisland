@@ -202,7 +202,8 @@ for(const tier of [3,4,5,6] as const)test(`level ${tier}: both sentence tasks an
    await expect(page.getByRole("region",{name:"Conversation practice"})).toHaveCount(0);
    for(const word of step.practice.task!.words!) await expect(page.getByLabel("Words to use")).toContainText(word.meaning);
    if(tier===6 && step.id==="two-sides:create") {
-    await expect(task).toContainText("家里的传统和习惯应该改变吗？你能说说两个方面吗？");
+    await expect(task).toContainText("你能说说两个方面吗？");
+    expect(Array.from(step.practice.task!.question!.hanzi).length).toBeLessThanOrEqual(15);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const button = await page.getByTestId("writing-check").boundingBox();
     const input = await page.getByTestId("writing-answer").boundingBox();

@@ -1,0 +1,608 @@
+.note {
+  color: #526e78;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.card,
+.sheet {
+  --paper: linear-gradient(115deg, #fffdf6, #fff9e9);
+  --trim: repeating-linear-gradient(
+    -52deg,
+    #48887e 0 11px,
+    #fff9e9 11px 20px,
+    #dc8160 20px 31px,
+    #fff9e9 31px 40px
+  );
+  background:
+    var(--paper) padding-box,
+    var(--trim) border-box;
+  border: 1px solid #e8d4ad;
+  border-block: 5px solid transparent;
+  border-radius: 10px;
+  box-shadow:
+    0 5px 15px #754c2212,
+    0 2px 2px #754c220f;
+}
+.card {
+  position: relative;
+  color: #57341e;
+  margin-top: 20px;
+  padding: 22px 30px;
+  overflow-wrap: anywhere;
+  animation: arrive 0.46s cubic-bezier(0.2, 0.76, 0.28, 1) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px) rotate(-1deg);
+  }
+}
+.postage {
+  float: right;
+  position: relative;
+  width: 108px;
+  height: 78px;
+  margin: -4px -4px 0 12px;
+  color: #245d5d9c;
+}
+.postage span {
+  display: block;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 74%;
+  height: 95%;
+  transform: rotate(6deg);
+  background: url("/onboarding/motion-studies/dawn.webp") 20% center / cover;
+  border: 6px solid #f6e9c9;
+  mask:
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px)
+      no-repeat,
+    radial-gradient(circle at 4px 4px, transparent 2px, black 2.5px) -4px -4px /
+      8px 8px repeat border-box;
+}
+.postage span::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  box-shadow: 0 0 0 2px #f6e9c9;
+  background: inherit;
+}
+.printed,
+.imprint {
+  position: absolute;
+  width: 100%;
+  color: #b72f21;
+  opacity: 0.96;
+  left: 0;
+  bottom: 0;
+  transform: rotate(-9deg);
+}
+.kicker {
+  color: #226554;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  font-size: 12px;
+}
+.milestone {
+  font-size: 22px;
+  line-height: 1.24;
+  font-weight: 750;
+  margin: 6px 0 14px;
+  text-wrap: pretty;
+}
+.card ul {
+  clear: both;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: #495d58;
+}
+.card li,
+.signature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.card li svg,
+.signature svg {
+  color: #23715d;
+  flex: none;
+}
+.promise {
+  padding-top: 15px;
+  margin: 16px 0;
+  border-top: 1px dashed #c6b696;
+  font:
+    italic 19px/1.3 Georgia,
+    serif;
+  text-wrap: pretty;
+}
+.card label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.card label span {
+  font-weight: 400;
+  color: #76664e;
+}
+.signature {
+  border-bottom: 1px solid #6b988b;
+  padding-left: 3px;
+}
+.signature input {
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  color: #115942;
+  outline: none;
+  min-height: 44px;
+  font:
+    italic 21px Georgia,
+    serif;
+}
+.signature input::placeholder {
+  color: #706e5c;
+}
+.signature:focus-within {
+  outline: 2px solid #19755b;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+@media (max-width: 600px), (max-height: 790px) {
+  .card {
+    padding: 16px 18px;
+    margin-top: 14px;
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.09em;
+  }
+  .milestone {
+    font-size: 19px;
+  }
+  .postage {
+    width: 80px;
+    height: 60px;
+    margin: 0 -6px 0 5px;
+  }
+  .card ul {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .promise {
+    font-size: 17px;
+    padding-top: 12px;
+    margin: 12px 0;
+  }
+  .note {
+    font-size: 14px;
+  }
+}
+/* One continuous scene. The screen changes underneath the opaque sky after the postmark and flight. */
+.flight {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  animation: lift 470ms var(--reveal) both;
+  --wash: url("/onboarding/motion-studies/dawn.webp") 55% 12% / 205% auto;
+}
+.horizon {
+  position: absolute;
+  inset: 0;
+  background: #89cee0 url("/onboarding/motion-studies/dawn.webp") 40% 54% /
+    cover no-repeat;
+  animation: pan 2560ms var(--postmark) ease-out both;
+}
+.foam {
+  position: absolute;
+  width: 100%;
+  height: 12%;
+  bottom: -1px;
+  opacity: 0;
+  animation: wave 140ms calc(var(--reveal) - 100ms) both;
+}
+@keyframes lift {
+  from {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+  }
+  100% {
+    transform: translateY(-101%);
+  }
+}
+@keyframes wave {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pan {
+  from {
+    opacity: 0;
+    transform: scale(1.1) translateY(-3%);
+  }
+  24% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.sheet {
+  position: absolute;
+  left: var(--left);
+  top: var(--top);
+  width: var(--w);
+  height: var(--h);
+  padding: 20px;
+  animation: tuck 382ms var(--postmark) cubic-bezier(0.32, 0.04, 0.31, 1) both;
+}
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 22% 16%;
+  background: repeating-linear-gradient(#89755077 0 3px, transparent 3px 25px);
+}
+@keyframes tuck {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  59% {
+    transform: translate(
+        calc(50vw - var(--left) - 50%),
+        calc(var(--altitude, 50vh) - var(--top) - 50% - 75px)
+      )
+      scale(var(--scale)) rotate(-6deg);
+  }
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(50vw - var(--left) - 50%),
+        calc(var(--altitude, 50vh) - var(--top) - 50%)
+      )
+      scale(var(--scale));
+  }
+}
+.back,
+.mail {
+  grid-area: 1/1;
+  top: calc(var(--altitude, 50vh) - 50vh);
+  position: relative;
+  width: min(222px, 70vw, 35vh);
+  aspect-ratio: 1.52;
+  border-radius: 8px;
+  filter: drop-shadow(0 10px 12px #593c222b);
+}
+.back {
+  background: #cb8a53;
+  animation:
+    fly 2400ms var(--postmark) both,
+    hide 1ms calc(var(--postmark) + 375ms) forwards;
+}
+@keyframes hide {
+  to {
+    visibility: hidden;
+  }
+}
+.mail {
+  background: linear-gradient(#eac994, #ffefbe);
+  background-size: 100% 0;
+  background-repeat: no-repeat;
+  animation:
+    fly 2400ms var(--postmark) both,
+    fill 1ms calc(var(--postmark) + 360ms) forwards;
+}
+@keyframes fill {
+  to {
+    background-size: 100% 100%;
+  }
+}
+/* Keep the fold and impact on their original beats. Let the sealed
+   envelope drift for a second before its final sweep. */
+@keyframes fly {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translateY(90px) scale(0.62);
+  }
+  10.5%,
+  18% {
+    opacity: 1;
+    transform: none;
+  }
+  20% {
+    transform: translateY(5px) scale(0.96);
+  }
+  23% {
+    transform: scale(1.03);
+  }
+  34% {
+    transform: translateY(-5px) rotate(-4deg);
+  }
+  56% {
+    transform: translateY(3px) rotate(2deg);
+  }
+  72.5% {
+    transform: rotate(-5deg);
+  }
+  82% {
+    transform: translate(-9vw, 3vh) rotate(-12deg) scale(0.94);
+    animation-timing-function: cubic-bezier(0.34, 0, 0.65, 0.48);
+  }
+  100% {
+    transform: translate(43vw, -51vh) rotate(24deg) scale(0.23);
+  }
+}
+.pocket,
+.flap,
+.pocket::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.pocket {
+  background: linear-gradient(135deg, #ffedbeee, #efb973ed), var(--wash);
+  clip-path: polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%);
+}
+.pocket::after {
+  content: "";
+  background: linear-gradient(#eac38ddd, #fff4d5ef), var(--wash);
+  clip-path: polygon(0 100%, 50% 40%, 100% 100%);
+}
+.flap {
+  transform-origin: top;
+  animation: fold 215ms calc(var(--postmark) + 278ms) ease-in-out both;
+  filter: drop-shadow(0 3px 1px #723d1e44);
+}
+.flap::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: linear-gradient(#fff9e2ed, #ffe1a7db), var(--wash);
+  clip-path: polygon(0 0, 100% 0, 54% 58%, 50% 60%, 46% 58%);
+}
+@keyframes fold {
+  from {
+    transform: perspective(540px) rotateX(176deg);
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  to {
+    transform: perspective(540px) rotateX(0);
+  }
+}
+.wax,
+.burst {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 46px;
+  height: 46px;
+}
+.wax {
+  display: grid;
+  place-items: center;
+  width: 40%;
+  height: auto;
+  color: #ba3625;
+  filter: drop-shadow(0 2px 0 #8e291b) drop-shadow(0 4px 3px #6e361445);
+  rotate: -6deg;
+  animation: press 206ms calc(var(--postmark) + 391ms) both;
+}
+.wax svg {
+  width: 100%;
+  display: block;
+}
+@keyframes press {
+  from {
+    opacity: 0;
+    scale: 2.1;
+    rotate: -20deg;
+  }
+  38% {
+    opacity: 1;
+    scale: 0.82;
+  }
+  75% {
+    scale: 1.08;
+  }
+  to {
+    scale: 1;
+  }
+}
+.burst i {
+  display: block;
+  position: absolute;
+  left: 40%;
+  top: 40%;
+  width: 20%;
+  height: 20%;
+  background: #fffad4;
+  clip-path: polygon(
+    50% 0,
+    64% 34%,
+    100% 50%,
+    64% 65%,
+    50% 100%,
+    35% 65%,
+    0 50%,
+    35% 34%
+  );
+  animation: glint 312ms calc(var(--postmark) + 460ms) ease-out both;
+}
+.burst i:nth-child(even) {
+  width: 32%;
+  height: 32%;
+  animation-delay: calc(var(--postmark) + 495ms);
+}
+@keyframes glint {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-102px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .flight,
+  .flight * {
+    animation: none !important;
+  }
+  .flight {
+    background: #fffbefc7;
+  }
+  .sheet,
+  .burst,
+  .foam,
+  .horizon {
+    display: none;
+  }
+  .mail {
+    background-size: 100% 100%;
+  }
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .horizon {
+    background-position: 11% 50%;
+  }
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .flight {
+    --altitude: 25vh;
+  }
+}
+.arrival {
+  display: contents;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arrival [data-testid="conversation-paywall"] {
+    animation: settle 0.52s 0.1s cubic-bezier(0.18, 0.77, 0.28, 1) backwards;
+  }
+  .arrival [data-progress-curves] {
+    animation: draw 1.15s 0.45s cubic-bezier(0.31, 0.68, 0.24, 1) backwards;
+  }
+  .arrival [data-progress-goal] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: goal 0.33s 1.55s backwards;
+  }
+}
+@keyframes settle {
+  from {
+    transform: translateY(42px);
+  }
+}
+@keyframes draw {
+  from {
+    clip-path: inset(0 98% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes goal {
+  from {
+    transform: scale(0);
+  }
+  65% {
+    transform: scale(1.3);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .imprint {
+    animation: ink 300ms step-end backwards;
+  }
+  .stamper {
+    position: absolute;
+    width: min(125%, 133px);
+    bottom: 7%;
+    left: 51%;
+    transform-origin: 50% 92%;
+    translate: -50% 0;
+    animation: cancelStamp 705ms both;
+    pointer-events: none;
+    filter: drop-shadow(2px 6px 4px #4e321737);
+  }
+  .stamper svg {
+    width: 100%;
+    display: block;
+  }
+  .card:has(.stamper) {
+    animation: thump 210ms 294ms;
+  }
+  @keyframes ink {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes cancelStamp {
+    0% {
+      opacity: 0;
+      transform: translate(64px, -110px) rotate(19deg) scale(1.24);
+    }
+    23% {
+      opacity: 1;
+      transform: translate(4px, -55px) rotate(-7deg) scale(1.08);
+      animation-timing-function: ease-in;
+    }
+    42% {
+      opacity: 1;
+      transform: translateY(2px) rotate(-9deg) scale(1, 0.94);
+    }
+    49%,
+    62% {
+      transform: rotate(-9deg);
+    }
+    76% {
+      opacity: 1;
+      transform: translate(6px, -31px) rotate(-3deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(58px, -122px) rotate(13deg) scale(1.11);
+    }
+  }
+  @keyframes thump {
+    30% {
+      transform: translateY(3px) rotate(0.5deg);
+    }
+    65% {
+      transform: translateY(-1px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamper {
+    display: none;
+  }
+}

@@ -1,5 +1,8 @@
 "use client";
-import { playTextToSpeech, stopTextToSpeech } from "@/lib/utils/tts";
+import { celebrateJourneySuccess } from "@/lib/journey/teaching/celebration";
+import { prepareCelebrationSound } from "@/lib/pronunciation/celebration";
+import SoundEffectsButton from "@/components/app/SoundEffectsButton";
+import { stopTextToSpeech } from "@/lib/utils/tts";
 
 import { useEffect, useRef, useState } from "react";
 import JourneyConversation from "./JourneyConversation";
@@ -8,14 +11,13 @@ import styles from "./JourneyLessonPlayer.module.css";
 import PreCourseLoading from "@/components/app/LearnSequence/PreCourseLoading";
 import type { JourneyLesson, LessonProgress } from "@/lib/journey/teaching/curriculum";
 import { lessonStepIds } from "@/lib/journey/teaching/curriculum";
-import { GrammarPractice } from "@/components/lessons/GrammarPractice";
-import { VocabularyLesson } from "@/components/Onboarding/personalized/firstLesson/VocabularyLesson";
-import { EMPTY_FIRST_LESSON, type FirstLessonProgress } from "@/lib/onboarding/personalized/firstLesson/types";
-import { WordCard } from "@/components/Onboarding/personalized/firstLesson/LessonActivities";
-import { PrimaryButton, TextButton } from "@/components/Onboarding/personalized/ui";
+import JourneyGrammar from "./JourneyGrammar";
+import JourneyVocabulary from "./JourneyVocabulary";
+import { JourneyPhraseCard as WordCard, JourneyButton as PrimaryButton, JourneyTextButton as TextButton } from "./JourneyLessonUI";
+import { playJourneyAudio } from "@/lib/journey/teaching/audio";
 import RecordButton, { type ScoreResult } from "@/components/app/Pronunciation/RecordButton";
 import PronunciationFeedback from "@/components/app/Pronunciation/PronunciationFeedback";
-import { grammarSteps } from "@/lib/lessons/grammarSequence";
+import { grammarSteps } from "@/lib/journey/teaching/grammarSequence";
 
 export type LessonSnapshot = { lesson: JourneyLesson | null; progress: LessonProgress; revision: number };
 
@@ -25,27 +27,28 @@ async function readResponse(response: Response) {
   return data;
 }
 
-function Speaking({ islandId, lesson, onComplete }: { islandId: string; lesson: JourneyLesson; onComplete: (path: "spoken" | "listening") => void }) {
+function Speaking({ islandId, lesson, onComplete }: { islandId: string; lesson: JourneyLesson; onComplete: (path: "spoken" | "listening" | "reading") => void }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [result, setResult] = useState<ScoreResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [listened, setListened] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [audioFailed, setAudioFailed] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const audioRef = useRef<string | null>(null);
   useEffect(() => () => { if (audioRef.current) URL.revokeObjectURL(audioRef.current); }, []);
   const start = async () => {
     setStarting(true); setError("");
     try {
-      const data = await readResponse(await fetch(`/api/topic-islands/${islandId}/lesson-speaking`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+      const data = await readResponse(await fetch(`/api/topic-islands/${islandId}/lesson-speaking`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(15000) }));
       setSessionId(data.sessionId);
     } catch (error) { setError((error as Error).message); }
     finally { setStarting(false); }
   };
   return <section data-testid="journey-speaking">
     <h2 className="mb-3 text-xl font-bold">Listen, then try saying it</h2>
-    <WordCard phrase={{ ...lesson.speaking, id: "speaking" }} onUnavailable={() => setError("Audio isn’t available on this device. You can return to this practice later.")} />
+    <WordCard phrase={{ ...lesson.speaking, id: "speaking" }} />
     {!sessionId && <PrimaryButton className="mt-5" disabled={starting} onClick={() => void start()}>{starting ? "Preparing practice…" : "Practise my pronunciation"}</PrimaryButton>}
     {sessionId && !result && <div className="mt-5 flex justify-center"><RecordButton sessionId={sessionId} itemId="item-0" unitType="sentence" targetText={lesson.speaking.hanzi} targetPinyin={lesson.speaking.pinyin} onBusyChange={setBusy} onScored={setResult} onError={error => setError(error.message)} onRecorded={blob => {
       if (audioRef.current) URL.revokeObjectURL(audioRef.current);
@@ -56,17 +59,18 @@ function Speaking({ islandId, lesson, onComplete }: { islandId: string; lesson: 
     {!result && <div className="mt-5 space-y-3 text-center">
       <p className="text-sm">Can’t record right now? Listen and practise quietly.</p>
       <TextButton disabled={busy || starting} onClick={() => {
-        setError(""); setListened(false);
-        void playTextToSpeech(lesson.speaking.hanzi, 0.8, () => setListened(true))
-          .catch(() => setError("Audio couldn’t play. Try listening again."));
+        setError(""); setListened(false); setAudioFailed(false);
+        void playJourneyAudio(lesson.speaking.hanzi, () => setListened(true))
+          .catch(() => { setAudioFailed(true); setError("Audio couldn’t play. Try again, or practise by reading the sentence."); });
       }}>Listen to the sentence</TextButton>
+      {audioFailed && <PrimaryButton disabled={busy} onClick={() => onComplete("reading")}>Continue with reading practice</PrimaryButton>}
       {listened && <PrimaryButton disabled={busy} onClick={() => onComplete("listening")}>Continue with listening practice</PrimaryButton>}
     </div>}
   </section>;
 }
 
 
-export default function JourneyLessonPlayer({ islandId, initial, onExit, onComplete }: { islandId: string; initial: LessonSnapshot; onExit: () => void; onComplete: () => void }) {
+export default function JourneyLessonPlayer({ islandId, initial, onExit, onComplete, continueOnFinish = false, completionLabel = "Return to my island", completionPending = false, completionError = "" }: { islandId: string; initial: LessonSnapshot; onExit: () => void; onComplete: () => void; continueOnFinish?: boolean; completionLabel?: string; completionPending?: boolean; completionError?: string }) {
   const [snapshot, setSnapshot] = useState(initial);
   const savedRef = useRef(initial);
   // Keep rapid word selections responsive without letting older save responses undo them.
@@ -76,17 +80,23 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
   const previousStep = useRef(initial.progress.stepId);
   useEffect(() => {
     if (previousStep.current !== snapshot.progress.stepId) {
+      const finished = previousStep.current === "chat" && snapshot.progress.stepId === "complete";
       previousStep.current = snapshot.progress.stepId;
+      // Only a confirmed transition can leave the lesson, including a successful save retry.
+      if (finished && continueOnFinish) {
+        onComplete();
+        return;
+      }
+      stopTextToSpeech();
       activityRef.current?.focus({ preventScroll: true });
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
     }
-  }, [snapshot.progress.stepId]);
+  }, [snapshot.progress.stepId, continueOnFinish, onComplete]);
   const [pending, setPending] = useState(0);
   const [blockingPending, setBlockingPending] = useState(0);
   const [draftDirty, setDraftDirty] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [preparing, setPreparing] = useState(false);
   const [drafts, setDrafts] = useState(initial.progress.writingResponses ?? {});
   const draftsRef = useRef(drafts);
@@ -124,6 +134,7 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
     }
     setPending(count => count + 1);
     if (blocking) setBlockingPending(count => count + 1);
+    let savedSuccessfully = false;
     queue.current = queue.current.then(async () => {
       if (failedRef.current) {
         if (selectionOnly && optimisticKnown.current) retryRef.current = { vocabularyKnownIds: optimisticKnown.current.ids };
@@ -132,6 +143,7 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
       try {
         const saved = savedRef.current;
         const data = await readResponse(await fetch(`/api/topic-islands/${islandId}/lesson-progress`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: saved.revision, progress: patch, evidence: evidenceRef.current[saved.progress.stepId] }), signal: AbortSignal.timeout(15000) }));
+        savedSuccessfully = true;
         savedRef.current = { ...saved, ...data };
         if (patch.writingResponses && savedDraftVersion === draftVersion.current && mounted.current) setDraftDirty(false);
         if (version === optimisticKnown.current?.version) optimisticKnown.current = null;
@@ -152,6 +164,7 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
         if (blocking) setBlockingPending(count => count - 1);
       }
     });
+    return queue.current.then(() => savedSuccessfully);
   };
   const lesson = snapshot.lesson;
   if (!lesson) return <PreCourseLoading paused={!!error}>
@@ -163,25 +176,30 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
   </PreCourseLoading>;
   const steps = lessonStepIds(lesson), progress = snapshot.progress;
   const grammar = grammarSteps(lesson.curriculum), currentGrammar = grammar.find(step => step.id === progress.stepId);
+  if (!steps.includes(progress.stepId)) return <section role="alert" className="mx-auto max-w-xl p-8"><h1 className="text-xl font-bold">We couldn’t open your saved lesson activity</h1><p className="my-4">Your progress has not been changed. Reload the lesson or return to your journey.</p><PrimaryButton onClick={() => window.location.reload()}>Reload saved lesson</PrimaryButton><TextButton onClick={onExit}>Return to my island</TextButton></section>;
   const advance = (patch: Partial<LessonProgress> = {}) => {
     if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; }
-    save({ ...patch, writingResponses: drafts, stepId: steps[steps.indexOf(progress.stepId) + 1] });
+    const stepId = steps[steps.indexOf(progress.stepId) + 1];
+    void save({ ...patch, writingResponses: drafts, stepId }).then(saved => {
+      if (saved && stepId === "complete" && mounted.current) {
+        if (!continueOnFinish) celebrateJourneySuccess();
+      }
+    });
   };
-  const vocabProgress: FirstLessonProgress = { ...EMPTY_FIRST_LESSON, ...progress, phase: "vocabulary" };
   const phases = [
     { label: "Words", icon: BookOpen }, { label: "Grammar", icon: Leaf },
     { label: "Speaking", icon: Mic }, { label: "Conversation", icon: MessageCircle },
   ];
   const phase = progress.stepId === "vocabulary" ? 0 : currentGrammar ? 1 : progress.stepId === "speaking" ? 2 : progress.stepId === "chat" ? 3 : 4;
   const percent = Math.round(100 * steps.indexOf(progress.stepId) / Math.max(1, steps.length - 1));
-  return <main className={`hsk-app-theme lingo-body ${styles.player} ${progress.stepId === "chat" ? styles.chatPlayer : ""}`} data-testid="journey-mini-lesson">
+  return <main onPointerDownCapture={prepareCelebrationSound} onClickCapture={prepareCelebrationSound} className={`hsk-app-theme lingo-body ${styles.player} ${progress.stepId === "chat" ? styles.chatPlayer : ""}`} data-testid="journey-mini-lesson">
     <header className={styles.header}><div className={styles.headerInner}>
       <div className={styles.topline}>
         <p className={styles.topic}><span className={styles.topicIcon}><Leaf size={15} aria-hidden /></span>{lesson.topic}</p>
-        <button type="button" className={styles.exit} disabled={pending > 0 || !!error} onClick={() => {
+        <div className="flex shrink-0 items-center gap-2"><SoundEffectsButton /><button type="button" className={styles.exit} disabled={pending > 0 || completionPending || !!error} onClick={() => {
           if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; save({ writingResponses: drafts }); }
           void queue.current.then(() => { if (!failedRef.current) onExit(); });
-        }}><LogOut size={16} aria-hidden /><span>Save and exit</span></button>
+        }}><LogOut size={16} aria-hidden /><span>Save and exit</span></button></div>
       </div>
       <h1 className={styles.title}>{lesson.objective.outcome}</h1>
       <div className={styles.progressMeta}>
@@ -199,20 +217,20 @@ export default function JourneyLessonPlayer({ islandId, initial, onExit, onCompl
       {error && <div role="alert" className={styles.alert}><p>{error}</p><div className="mt-3 flex gap-4"><button type="button" className="underline" onClick={() => {
         failedRef.current = false; setError(""); if (retryRef.current) save(retryRef.current);
       }}>Retry saving</button><button type="button" className="underline" onClick={() => window.location.reload()}>Reload saved lesson</button></div></div>}
-      {notice && <p role="status" className="mb-4 text-sm">{notice}</p>}
-      <fieldset ref={activityRef} tabIndex={-1} disabled={blockingPending > 0 || !!error} className={`${styles.activity} ${progress.stepId === "chat" ? styles.chatActivity : ""}`}>
+      {completionError && <div role="alert" className={styles.alert}><p>{completionError}</p><button type="button" className="mt-3 underline" disabled={completionPending} onClick={onComplete}>Try again</button></div>}
+      <fieldset ref={activityRef} tabIndex={-1} disabled={blockingPending > 0 || completionPending || !!error} className={`${styles.activity} ${progress.stepId === "chat" ? styles.chatActivity : ""}`}>
         <div key={progress.stepId} className={styles.step}>
-        {progress.stepId === "vocabulary" && <VocabularyLesson polished saving={pending > 0} words={lesson.words} groups={lesson.curriculum.vocabularyGroups} progress={vocabProgress} previouslyKnown={new Set()} onSave={patch => save(patch as Partial<LessonProgress>)} onComplete={() => advance()} onMistake={() => {}} onUnavailable={() => setNotice("Audio is unavailable right now. You can continue with the written examples.")} />}
-        {currentGrammar && <GrammarPractice curriculum={lesson.curriculum} writingContext={{ islandId }} initialStepId={progress.stepId} onEvidence={(id, answer) => { evidenceRef.current[id] = answer; }} responses={drafts} onResponse={(id, text) => {
+        {progress.stepId === "vocabulary" && <JourneyVocabulary words={lesson.words} groups={lesson.curriculum.vocabularyGroups} progress={progress} saving={pending > 0} onSave={save} onComplete={patch => advance(patch)} />}
+        {currentGrammar && <JourneyGrammar key={currentGrammar.id} islandId={islandId} step={currentGrammar} index={grammar.indexOf(currentGrammar)} total={grammar.length} responses={drafts} onEvidence={answer => { evidenceRef.current[currentGrammar.id] = answer; }} onComplete={() => advance()} onResponse={(id, text) => {
           const next = { ...draftsRef.current, [id]: text };
           draftsRef.current = next; draftVersion.current += 1;
           setDrafts(next); setDraftDirty(true);
           if (draftTimer.current) clearTimeout(draftTimer.current);
-          draftTimer.current = setTimeout(() => { save({ writingResponses: next }); draftTimer.current = null; }, 700);
-        }} onProgress={(_index, stepId) => save({ stepId, writingResponses: drafts })} onComplete={() => advance()} onMistake={() => {}} onUnavailable={() => setNotice("Audio is unavailable right now. You can continue with the written examples.")} />}
+          draftTimer.current = setTimeout(() => { save({ writingResponses: draftsRef.current }); draftTimer.current = null; }, 700);
+        }} />}
         {progress.stepId === "speaking" && <Speaking islandId={islandId} lesson={lesson} onComplete={speakingPath => advance({ speakingPath })} />}
         {progress.stepId === "chat" && <JourneyConversation islandId={islandId} lesson={lesson} messages={progress.chatMessages ?? []} onMessages={chatMessages => save({ chatMessages: chatMessages.slice(-20) })} onComplete={() => advance()} />}
-        {progress.stepId === "complete" && <section className={styles.complete} data-testid="journey-lesson-complete"><span className={styles.completionMark}><Check size={30} aria-hidden /></span><h2 className="text-2xl font-bold">You put your Mandarin to use</h2><p className="my-5">{lesson.curriculum.note.text}. Try this in your next real conversation.</p><PrimaryButton onClick={onComplete}>Return to my island</PrimaryButton></section>}
+        {progress.stepId === "complete" && <section className={styles.complete} data-testid="journey-lesson-complete"><span className={styles.completionMark}><Check size={30} aria-hidden /></span><h2 className="text-2xl font-bold">You put your Mandarin to use</h2><p className="my-5">{lesson.curriculum.note.text}. Try this in your next real conversation.</p><PrimaryButton disabled={completionPending} onClick={onComplete}>{completionPending ? "Opening your next step…" : completionLabel}</PrimaryButton></section>}
         </div>
       </fieldset>
     </div>

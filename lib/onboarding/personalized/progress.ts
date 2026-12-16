@@ -115,6 +115,8 @@ function lowerFirst(text: string): string {
 function firstInterest(answers: OnboardingAnswers): string | null {
   const family = getGoal(answers.goal.primary)?.family;
   const keys = effectiveInterestKeys(answers.goal.primary, answers.interests.keys);
+  // The offer headline prioritizes an explicit exam interest regardless of click order.
+  if (keys.includes("hsk_certification")) return "hsk_certification";
   return keys.find((key) => !family || answers.goal.primary === "everyday" || answers.goal.primary === "other" || getInterest(key)?.family === family) ?? null;
 }
 

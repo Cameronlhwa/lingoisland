@@ -1,13 +1,21 @@
 "use client";
+import {reviewScoringEnabled} from "@/lib/testing/reviewRecording";
+import {usePathname} from "next/navigation";
 import {useCallback,useEffect,useRef,useState} from "react";
 import RecordButton,{type ScoreResult} from "@/components/app/Pronunciation/RecordButton";
 import PronunciationFeedback from "@/components/app/Pronunciation/PronunciationFeedback";
 import {scoreNumber,parsePronunciationPieces} from "@/lib/onboarding/personalized/firstLesson/pronunciationResults";
 import type {LessonPhrase} from "@/lib/onboarding/personalized/firstLesson/types";
 import {SecondaryButton,TextButton,MUTED} from "../ui";
-import {say} from "./lessonSpeech";
+import {useLessonSpeech} from "./lessonSpeech";
 
 export function WarmupSpeaking({phrase,ensureSession,onComplete,onUnavailable}:{phrase:LessonPhrase;ensureSession?:()=>Promise<boolean>;onComplete:()=>void;onUnavailable:()=>void}) {
+ const path=usePathname();
+ const review=process.env.NODE_ENV==="development" && path==="/local-review";
+ const playbackOnly=review && !reviewScoringEnabled();
+ const [failed,setFailed]=useState<Blob|null>(null);
+ const [retry,setRetry]=useState<Blob|null>(null);
+ const say=useLessonSpeech();
  const [result,setResult]=useState<ScoreResult|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[audioUrl,setAudioUrl]=useState<string|null>(null);
  const audio=useRef<string|null>(null),request=useRef<AbortController|null>(null),alive=useRef(true);
  useEffect(()=>{alive.current=true;return ()=>{alive.current=false;request.current?.abort();if(audio.current)URL.revokeObjectURL(audio.current);};},[]);
@@ -31,11 +39,13 @@ export function WarmupSpeaking({phrase,ensureSession,onComplete,onUnavailable}:{
   } finally {clearTimeout(timer);if(authTimer)clearTimeout(authTimer);if(request.current===controller)request.current=null;}
  },[ensureSession,phrase.hanzi]);
  return <div className="mt-4" data-testid="warmup-speaking">
-  {!result&&<><p className="mb-4 text-sm leading-relaxed" style={{color:MUTED}}>Listen, then record the sentence to get pronunciation feedback.</p><SecondaryButton disabled={busy} onClick={()=>say(phrase.hanzi,onUnavailable)}>Listen again</SecondaryButton>
-   <div className="mt-4"><RecordButton sessionId="onboarding-warmup" unitType="sentence" targetText={phrase.hanzi} targetPinyin={phrase.pinyin} scoreAudio={scoreAudio} onBusyChange={setBusy} onRecorded={blob=>{if(audio.current)URL.revokeObjectURL(audio.current);audio.current=URL.createObjectURL(blob);setAudioUrl(audio.current);}} onScored={grade=>{if(alive.current){setError("");setResult(grade);}}} onError={failure=>{if(alive.current)setError(failure.message);}}/></div>
+  {!result&&<><p className="mb-4 text-sm leading-relaxed" style={{color:MUTED}}>{playbackOnly?"Local practice only. Replay your voice here. Nothing is uploaded or graded.":review?"Record to send your voice to SpeechSuper for pronunciation feedback.":"Listen, then record the sentence to get pronunciation feedback."}</p><SecondaryButton disabled={busy} onClick={()=>say(phrase.hanzi,onUnavailable)}>Listen again</SecondaryButton>
+   <div className="mt-4"><RecordButton playbackOnly={playbackOnly} retryBlob={retry} onRetryConsumed={()=>setRetry(null)} sessionId="onboarding-warmup" unitType="sentence" targetText={phrase.hanzi} targetPinyin={phrase.pinyin} scoreAudio={scoreAudio} onBusyChange={setBusy} onRecorded={blob=>{setFailed(null);setError("");if(audio.current)URL.revokeObjectURL(audio.current);audio.current=URL.createObjectURL(blob);setAudioUrl(audio.current);}} onScored={grade=>{if(alive.current){setError("");setResult(grade);}}} onError={failure=>{if(alive.current){setFailed(failure.audioBlob??null);setError(failure.message);}}}/></div>
   </>}
+  {!result&&audioUrl&&(playbackOnly||failed)&&<audio className="mt-3 w-full" controls aria-label="Your practice recording" src={audioUrl}/>}
   {error&&<p role="alert" className="mt-3 text-sm" style={{color:MUTED}}>{error}</p>}
+  {!result&&failed&&!playbackOnly&&<SecondaryButton disabled={busy||!!retry} onClick={()=>setRetry(failed)}>Retry grading this recording</SecondaryButton>}
   {result&&<div data-testid="warmup-pronunciation-result"><PronunciationFeedback result={result} recordedAudioUrl={audioUrl} mode="sentence" layout="lesson" onRetry={()=>{setResult(null);setError("");}} onContinue={onComplete} continueLabel="Try my own reply"/></div>}
-  {!result&&<TextButton className="mt-3" data-testid="warmup-skip-speaking" disabled={busy} onClick={onComplete}>Continue without recording</TextButton>}
+  {!result&&<TextButton className="mt-3" data-testid="warmup-skip-speaking" disabled={busy} onClick={onComplete}>{audioUrl&&(playbackOnly||failed)?"Try my own reply":"Continue without recording"}</TextButton>}
  </div>;
 }

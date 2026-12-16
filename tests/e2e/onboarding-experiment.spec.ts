@@ -22,6 +22,8 @@ for(const flag of ["control",false,true,"missing","unexpected"])test(`flag ${fla
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("lingo_onboarding_v2")!));
  expect(saved.answers.onboardingVariant).toBe("control");
  const events=await page.evaluate(()=>window.__lingoAnalyticsEvents);expect(events?.some(e=>e.properties.onboarding_variant==="control")).toBe(true);
+ expect(events?.some(e=>e.properties["$feature/mini-lesson-onboarding"]==="control")).toBe(flag==="control");
+ expect(events?.some(e=>"starting_point_variant" in e.properties)).toBe(false);
 });
 test("test selects vocabulary screens and a refreshed page obeys the current flag",async({page})=>{
  await setup(page,"test");await toLevel(page);
@@ -38,17 +40,17 @@ test("blocked flags use control without hanging onboarding",async({page})=>{
  await page.goto("/onboarding/journey");
  await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-onboarding-variant","control",{timeout:10000});
 });
-test("control preserves the production pronunciation and commitment screens and skips the lesson",async({page})=>{
+test("control goes to the roadmap and commitment without standalone pronunciation or mini-lesson",async({page})=>{
  await setup(page,"control");
  const state=initialState(new Date(),"test"),a=state.answers;
  a.goal.primary="work";a.interests.keys=["meetings"];a.level.selfReport="new";
  a.usingPain={keys:["want_to_improve"],timing:"ongoing",upcomingText:null};a.learningPain={keys:[],hesitations:["dont_know_where_start"]};
  a.availability={minutes:"10",days:"5",session:null};
- for(const step of ["goal","interests","level","using_pain","learning_pain","reviews"] as const)state.events[step]={completed_at:state.updatedAt};
+ for(const step of ["goal","interests","level","using_pain","timing","learning_pain","reviews"] as const)state.events[step]={completed_at:state.updatedAt};
  await page.addInitScript(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:LOCAL_STORAGE_KEY,state});
  await page.goto("/onboarding/journey?resume=first_lesson");
- await expect(page.getByRole("heading",{name:"Say your first word in Mandarin"})).toBeVisible();
- await page.getByTestId("pronunciation-skip").click();
+ await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-step","reflect",{timeout:12000});
+ await expect(page.getByTestId("pronunciation-skip")).toHaveCount(0);
  await expect(page.getByTestId("reflect-confirm").filter({visible:true})).toBeVisible({timeout:20000});
  await expect(page.getByTestId("reflect-confirm").filter({visible:true})).toHaveText("I’m ready to get there");
  await page.getByTestId("reflect-confirm").filter({visible:true}).click();
@@ -59,9 +61,12 @@ test("control preserves the production pronunciation and commitment screens and 
 test("late test response cannot switch an already opened control questionnaire",async({page})=>{
  await setup(page);
  let delivered=false;
- await page.route("**/flags/**",async route=>{await new Promise(resolve=>setTimeout(resolve,2700));try{await route.fulfill({json:{featureFlags:{"mini-lesson-onboarding":"test"},featureFlagPayloads:{}}});}finally{delivered=true;}});
+ let release!:()=>void;
+ const visible=new Promise<void>(resolve=>{release=resolve});
+ await page.route("**/flags/**",async route=>{await visible;try{await route.fulfill({json:{featureFlags:{"mini-lesson-onboarding":"test"},featureFlagPayloads:{}}});}finally{delivered=true;}});
  await page.goto("/onboarding/journey");
  await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-onboarding-variant","control",{timeout:10000});
+ release();
  await expect.poll(()=>delivered,{timeout:10000}).toBe(true);
  await page.getByTestId("goal-work").click();await page.getByTestId("continue").click();
  await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-onboarding-variant","control");

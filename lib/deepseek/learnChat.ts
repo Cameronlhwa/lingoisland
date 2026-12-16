@@ -1,4 +1,4 @@
-import { assertVocabulary, VocabularyPolicyError, type VocabularyPolicy } from "../journey/teaching/vocabularyPolicy";
+import { vocabularyViolations, assertVocabulary, VocabularyPolicyError, type VocabularyPolicy } from "../journey/teaching/vocabularyPolicy";
 import { conversationParts, isUnavailableChatMessage, parseGuidedReply } from "../journey/teaching/chatReply";
 
 export class ChatProviderError extends Error {
@@ -58,7 +58,13 @@ export async function generateLearnChat(input: ChatInput): Promise<{ message: st
       }
       try {
         const reply = parseGuidedReply(content);
-        if (input.vocabularyPolicy) assertVocabulary([conversationParts(reply.message).message, ...reply.suggestions], input.vocabularyPolicy);
+        const policy=input.vocabularyPolicy;
+        if (policy) {
+          // Preserve the existing repair attempts. On the last attempt, discard
+          // optional advanced hints instead of losing a valid conversation turn.
+          if(attempt===2) reply.suggestions=reply.suggestions.filter(hint=>!vocabularyViolations(hint,policy).length);
+          assertVocabulary([conversationParts(reply.message).message, ...reply.suggestions], policy);
+        }
         if (/[\u3400-\u9fff]/.test(reply.message) && !isUnavailableChatMessage(reply.message)) return reply;
       } catch (error) { vocabularyFeedback = (error as Error).message; if (error instanceof VocabularyPolicyError) repairDraft = content; }
     }

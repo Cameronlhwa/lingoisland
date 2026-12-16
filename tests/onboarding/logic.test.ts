@@ -621,3 +621,19 @@ describe("analytics privacy", () => {
     }
   });
 });
+
+for (const variant of ["control","test"] as const) {
+ it(variant+" availability only needs daily minutes and days, including after resume",()=>{
+  for (const minutes of ["5","10","15","30","60","60_plus"] as const) {
+   const state=initialState(NOW,variant);
+   state.answers.availability={minutes,days:null,session:null};
+   assert.equal(isStepComplete("availability",state),false);
+   state.answers.availability.days="varies";
+   assert.equal(isStepComplete("availability",state),true);
+   assert.equal(planFor(state.answers).sessionPreference,["30","60","60_plus"].includes(minutes)?"auto":null);
+   const saved=parseState(JSON.parse(JSON.stringify(state)));
+   assert.ok(saved);
+   assert.equal(isStepComplete("availability",saved),true);
+  }
+ });
+}

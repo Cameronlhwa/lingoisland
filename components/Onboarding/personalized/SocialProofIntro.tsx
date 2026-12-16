@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { usePassage } from "./Passage";
+import { reassurance } from "./Together";
 import { useEffect, useMemo, useRef } from "react";
 import styles from "./SocialProofIntro.module.css";
 import { Star } from "lucide-react";
@@ -61,6 +63,7 @@ export function SocialProofIntro({
   onBack: (() => void) | null;
   onContinue: () => void;
 }) {
+  const passage = usePassage();
   const reviews = useMemo(() => matchReviews(answers), [answers]);
   const carousel = useRef<HTMLDivElement>(null);
   const pauseUntil = useRef(0);
@@ -84,7 +87,7 @@ export function SocialProofIntro({
 
 
   return (
-    <StepFrame title={reviewsTitle(answers)} progress={progress} onBack={onBack}>
+    <StepFrame title={passage && reducedMotion ? reassurance : reviewsTitle(answers)} progress={progress} onBack={onBack}>
       <div className="flex flex-col items-center text-center" data-testid="site-rating">
         <div className="flex items-center gap-3">
           <Laurel />
@@ -166,7 +169,7 @@ export function SocialProofIntro({
       <p className="mt-4 text-center text-xs" style={{ color: MUTED }}>
         {RATING_NOTE}
       </p>
-      <PrimaryButton mobileSticky className="mt-5" onClick={onContinue} data-testid="social-proof-continue">
+      <PrimaryButton mobileSticky={!passage} className="mt-5" onClick={onContinue} data-testid="social-proof-continue">
         Continue
       </PrimaryButton>
     </StepFrame>

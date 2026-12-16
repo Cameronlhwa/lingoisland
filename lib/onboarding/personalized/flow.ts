@@ -38,7 +38,6 @@ import {
   isDaysKey,
   isMinutesKey,
   isSessionPreference,
-  needsSessionPreference,
   type DaysKey,
   type LearningPlan,
   type MinutesKey,
@@ -92,6 +91,7 @@ export const STEP_ORDER = [
   "vocab_advanced",
   "experience",
   "using_pain",
+  "timing",
   "learning_pain",
   "reviews",
   // Kept for old saved progress; filtered out of the live Dec 11 path.
@@ -295,9 +295,10 @@ export function isStepComplete(step: StepId, state: OnboardingState): boolean {
     case "using_pain":
       return (
         answers.usingPain.keys.length > 0 &&
-        answers.usingPain.timing !== null &&
         (!answers.usingPain.keys.includes(CUSTOM_PAIN_KEY) || Boolean(answers.usingPain.customText))
       );
+    case "timing":
+      return answers.usingPain.timing !== null;
     case "learning_pain":
       return isBeginnerPath(answers) ? answers.learningPain.hesitations.length > 0 : answers.learningPain.keys.length > 0;
     case "calibration":
@@ -305,11 +306,7 @@ export function isStepComplete(step: StepId, state: OnboardingState): boolean {
     case "pronunciation":
       return answers.pronunciation.status !== "not_started";
     case "availability":
-      return Boolean(
-        answers.availability.minutes &&
-          answers.availability.days &&
-          (!needsSessionPreference(answers.availability.minutes) || answers.availability.session),
-      );
+      return Boolean(answers.availability.minutes && answers.availability.days);
     case "messaging":
       return answers.messaging.status !== "not_started";
     case "huahua_prefs":

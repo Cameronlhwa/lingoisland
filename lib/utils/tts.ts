@@ -1,3 +1,4 @@
+import { setInteractionSpeechActive } from "@/lib/audio/interactionSounds";
 import { stopCelebrationSound } from "@/lib/pronunciation/celebration";
 
 /**
@@ -30,12 +31,20 @@ export async function playTextToSpeech(
   rate: number = 1.0,
   onEnded?: () => void,
   endpoint: string = "/api/tts",
+  options: { signal?: AbortSignal } = {},
 ): Promise<void> {
+  if (process.env.NODE_ENV === "development" && typeof location !== "undefined" && location.pathname === "/local-review") {
+    onEnded?.()
+    return
+  }
   if (!text) {
     console.warn('playTextToSpeech: No text provided')
     return
   }
 
+  let stage: "request"|"decode"|"playback" = "request"
+  let status: number | undefined
+  setInteractionSpeechActive(true);
   const id = ++playbackId
   try {
     stopCelebrationSound();
@@ -53,17 +62,20 @@ export async function playTextToSpeech(
       // Fetch audio from API
       const response = await fetch(endpoint, {
         method: 'POST',
+        signal: options.signal,
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ text, rate }),
       })
 
+      status=response.status
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
         throw new Error(error.error || 'Failed to generate speech')
       }
 
+      stage="decode"
       const data = await response.json()
 
       // Convert base64 to blob URL
@@ -77,6 +89,7 @@ export async function playTextToSpeech(
     if (id !== playbackId) return
 
     // Play audio
+    stage="playback"
     const audio = new Audio(audioUrl)
     currentAudio = audio
 
@@ -84,13 +97,23 @@ export async function playTextToSpeech(
     audio.onended = () => {
       if (currentAudio === audio) {
         currentAudio = null
+        setInteractionSpeechActive(false);
         onEnded?.()
       }
     }
+    audio.onerror = () => {
+      if (currentAudio === audio) { currentAudio = null; setInteractionSpeechActive(false); }
+    };
     await audio.play()
   } catch (error) {
     if (id !== playbackId) return
-    console.error('Error playing text-to-speech:', error)
+    setInteractionSpeechActive(false);
+    if(typeof window!=="undefined"){
+      window.dispatchEvent(new CustomEvent("lingo:speech-failed",{detail:{
+        source:endpoint==="/api/tts"?"standard":"onboarding",stage,status,
+        blocked:error instanceof Error && error.name==="NotAllowedError"
+      }}))
+    }
     throw error
   }
 }
@@ -100,6 +123,7 @@ export async function playTextToSpeech(
  */
 export function stopTextToSpeech(): void {
   playbackId++
+  setInteractionSpeechActive(false);
   if (currentAudio) {
     currentAudio.pause()
     currentAudio.currentTime = 0
@@ -131,9 +155,4 @@ export function clearAudioCache(): void {
     URL.revokeObjectURL(url)
   })
   audioCache.clear()
-}
-
-/** Account-free audio restricted by the server to authored onboarding content. */
-export function playOnboardingTextToSpeech(text: string, rate = 1, onEnded?: () => void) {
-  return playTextToSpeech(text, rate, onEnded, "/api/onboarding/tts");
 }

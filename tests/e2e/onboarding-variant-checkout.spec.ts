@@ -133,8 +133,8 @@ function seedNearCommitment(variant: OnboardingVariant) {
   }
   const completed =
     variant === "test"
-      ? (["goal", "interests", "level", "vocab_basic", "vocab_advanced", "experience", "using_pain", "learning_pain", "reviews", "availability", "building", "reflect", "first_lesson"] as const)
-      : (["goal", "interests", "level", "experience", "using_pain", "learning_pain", "reviews", "calibration", "pronunciation", "availability", "building", "reflect"] as const);
+      ? (["goal", "interests", "level", "vocab_basic", "vocab_advanced", "experience", "using_pain", "timing", "learning_pain", "reviews", "availability", "building", "reflect", "first_lesson"] as const)
+      : (["goal", "interests", "level", "experience", "using_pain", "timing", "learning_pain", "reviews", "calibration", "pronunciation", "availability", "building", "reflect"] as const);
   for (const step of completed) state = markCompleted(state, step, now);
   return state;
 }

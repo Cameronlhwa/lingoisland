@@ -27,6 +27,7 @@ export default function ProgressComparisonChart({
         ))}
         <line x1="12" y1="112" x2="308" y2="112" stroke="#D5E0E8" strokeWidth="1.5" />
 
+        <g data-progress-curves="">
         {/* Typical apps: slow, flattening */}
         <path
           d={miniLesson ? "M12 108 C 50 97, 94 90, 150 89 C 206 88, 254 88, 308 88" : "M12 108 C 70 106, 120 102, 170 98 S 250 92, 308 88"}
@@ -47,10 +48,13 @@ export default function ProgressComparisonChart({
           strokeLinecap="round"
         />
         <path d={miniLesson ? "M12 108 C 64 102, 92 85, 146 75 C 200 65, 254 61, 308 18 L 308 112 L 12 112 Z" : "M12 108 C 55 104, 95 88, 140 62 S 230 28, 308 18 L 308 112 L 12 112 Z"} fill="rgba(32,103,79,0.08)" />
+        </g>
         <circle cx="12" cy="108" r="5" fill="#fff" stroke="#D9735A" strokeWidth="2.5" />
+        <g data-progress-goal="">
         <circle cx="308" cy="18" r="7" fill="#20674F" />
         <path d="M304 18 l3.2 3.2 l5.5 -6.2" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
+        </g>
         <text x="12" y="128" fontSize="11" fontWeight="700" fill="#5A7A90">
           Today
         </text>

@@ -18,8 +18,6 @@ import { SELF_REPORT_OPTIONS } from "@/lib/onboarding/personalized/levels";
 import {
   DAYS_OPTIONS,
   MINUTES_OPTIONS,
-  SESSION_OPTIONS,
-  needsSessionPreference,
 } from "@/lib/onboarding/personalized/plan";
 import type { StepProps } from "./stepTypes";
 import {
@@ -325,8 +323,7 @@ export function LevelStep({ state, update, next, back, progress, track }: StepPr
 
 export function AvailabilityStep({ state, update, next, back, progress, track }: StepProps) {
   const availability = state.answers.availability;
-  const showSession = needsSessionPreference(availability.minutes);
-  const ready = Boolean(availability.minutes && availability.days && (!showSession || availability.session));
+  const ready = Boolean(availability.minutes && availability.days);
   const set = (patch: Partial<typeof availability>) => update({ availability: { ...availability, ...patch } });
 
   return (
@@ -344,7 +341,7 @@ export function AvailabilityStep({ state, update, next, back, progress, track }:
             compact
             testId={`minutes-${option.key}`}
             selected={availability.minutes === option.key}
-            onSelect={() => set({ minutes: option.key, session: needsSessionPreference(option.key) ? availability.session : null })}
+            onSelect={() => set({ minutes: option.key, session: null })}
             title={<><span className="sm:hidden">{option.key === "60_plus" ? "60+ min" : option.key === "60" ? "1 hour" : option.label.replace("minutes", "min")}</span><span className="hidden sm:inline">{option.label}</span></>}
           />
         ))}
@@ -365,24 +362,6 @@ export function AvailabilityStep({ state, update, next, back, progress, track }:
           ))}
         </div>
       </div>
-
-      {showSession ? (
-        <div className="mt-5 sm:mt-7">
-          <SectionLabel id="session-label">How would you prefer to use that time?</SectionLabel>
-          <div role="group" aria-labelledby="session-label" className="mt-2.5 grid grid-cols-3 gap-2 sm:gap-2.5">
-            {SESSION_OPTIONS.map((option) => (
-              <OptionCard mobileTile
-                key={option.key}
-                compact
-                testId={`session-${option.key}`}
-                selected={availability.session === option.key}
-                onSelect={() => set({ session: option.key })}
-                title={<><span className="sm:hidden">{option.key === "one_session" ? "One session" : option.key === "short_sessions" ? "Short sessions" : "Choose for me"}</span><span className="hidden sm:inline">{option.label}</span></>}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       <PrimaryButton mobileSticky
         className="mt-8"

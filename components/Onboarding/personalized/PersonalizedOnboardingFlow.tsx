@@ -1,4 +1,11 @@
 "use client";
+import {MINI_LESSON_ONBOARDING_FLAG} from "@/lib/onboarding/personalized/experiment";
+import {observeShown} from "./observeShown";
+import {graphicsPreview} from "@/lib/testing/graphicsPreview";
+import {Passage,usesPassage} from "./Passage";
+import { LetterFlight, PlanArrival } from "./Letter";
+import {IslandJourney} from "./IslandMotion";
+import {useValidFlags,useStartingPointVariant} from "./OnboardingExperiment";
 import type { FirstLevelVariant } from "@/lib/onboarding/personalized/experiment";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,17 +49,17 @@ import {
 } from "@/lib/onboarding/personalized/storage";
 import { CalibrationStep } from "./CalibrationStep";
 import { PronunciationStep } from "./PronunciationStep";
-import * as ControlPlanSteps from "./ControlPlanSteps";
 import { OnboardingExperiment, OnboardingPreview, useOnboardingVariant, useFirstLevelVariant, useDragReplyVariant } from "./OnboardingExperiment";
+import {reviewScoringEnabled} from "@/lib/testing/reviewRecording";
 import {previewStorageKey} from "@/lib/testing/config";
 import { PreviewPaywall } from "./PreviewPaywall";
 import { OnboardingSuccessCelebrations } from "./firstLesson/CorrectCelebration";
 import { FirstLessonStep } from "./FirstLessonStep";
 import { PaywallStep, type FlowMode } from "./PaywallStep";
-import { BuildingStep as TestBuildingStep, CommitmentStep as TestCommitmentStep, ReflectStep as TestReflectStep } from "./PlanSteps";
+import { BuildingStep, CommitmentStep, ReflectStep } from "./PlanSteps";
 import { currentInsight, insightKey, templateInsight } from "@/lib/onboarding/personalized/insight";
 import { parseInsight } from "@/lib/onboarding/personalized/insightTypes";
-import { ExperienceStep, LearningPainStep, ReviewsStep, UsingPainStep } from "./PainSteps";
+import { ExperienceStep, LearningPainStep, ReviewsStep, TimingStep, UsingPainStep } from "./PainSteps";
 import { AvailabilityStep, GoalStep, InterestsStep, LevelStep } from "./ProfileSteps";
 import type { StepProps } from "./stepTypes";
 import { LiveRegion, MUTED, Shell } from "./ui";
@@ -67,20 +74,20 @@ const NAV_LOCK_MS = 450;
 
 type Account = { kind: AccountKind; firstName: string | null };
 
-export default function PersonalizedOnboardingFlow({ mode, preview = false, firstLevel = "control", dragReply = "control" }: { mode: FlowMode; preview?:boolean; firstLevel?:FirstLevelVariant;dragReply?:FirstLevelVariant }) {
-  return <><OnboardingSuccessCelebrations/>{preview ? <OnboardingPreview firstLevel={firstLevel} dragReply={dragReply}><PersonalizedOnboardingContent mode={mode} preview/></OnboardingPreview> : <OnboardingExperiment><PersonalizedOnboardingContent mode={mode}/></OnboardingExperiment>}</>;
+type LocalReview={intro?:boolean;warmup?:boolean;speaking?:boolean;finish?:boolean;match?:boolean;step:StepId;arm:FirstLevelVariant};
+export default function PersonalizedOnboardingFlow({ review, mode, preview = false, course = "control", firstLevel = "control", dragReply = "control" }: { mode: FlowMode; review?:LocalReview; preview?:boolean; course?:FirstLevelVariant; firstLevel?:FirstLevelVariant;dragReply?:FirstLevelVariant }) {
+  return <>{preview ? <OnboardingPreview course={course} firstLevel={firstLevel} dragReply={dragReply}><PersonalizedOnboardingContent mode={mode} preview review={process.env.NODE_ENV==="development"?review:undefined}/></OnboardingPreview> : <OnboardingExperiment><PersonalizedOnboardingContent mode={mode}/></OnboardingExperiment>}</>;
 }
-function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMode; preview?:boolean }) {
+function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode: FlowMode; preview?:boolean;review?:LocalReview }) {
   const variant = useOnboardingVariant();
+  const validFlags=useValidFlags();
+  const assignedShort=useStartingPointVariant();
   const assignedFirstLevel = useFirstLevelVariant();
   const assignedDragReply = useDragReplyVariant();
-  const previewKey = previewStorageKey(assignedFirstLevel,assignedDragReply);
-  const BuildingStep = variant === "test" ? TestBuildingStep : ControlPlanSteps.BuildingStep;
-  const CommitmentStep = variant === "test" ? TestCommitmentStep : ControlPlanSteps.CommitmentStep;
-  const ReflectStep = variant === "test" ? TestReflectStep : ControlPlanSteps.ReflectStep;
+  const previewKey = previewStorageKey(assignedFirstLevel,assignedDragReply,assignedShort);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { captureEvent, identify } = useAnalytics();
+  const { captureEvent, identify, posthog } = useAnalytics();
 
   const [state, setState] = useState<OnboardingState | null>(null);
   const [step, setStep] = useState<StepId>("goal");
@@ -90,6 +97,9 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
 
   const stateRef = useRef<OnboardingState | null>(null);
   const stepRef = useRef<StepId>("goal");
+  const fromChallenge = useRef(false);
+  const [flight, setFlight] = useState<DOMRect | null>(null);
+  const land = useCallback(() => setFlight(null), []);
   const accountRef = useRef<Account>(account);
   const saveTimerRef = useRef<number | null>(null);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
@@ -120,17 +130,18 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
         step: stepRef.current,
         applicable_steps: answers ? stepsFor(answers) : undefined,
         ...properties,
-        onboarding_variant: variant,
-        "$feature/mini-lesson-onboarding": variant,
-        starting_point_variant: answers?.firstLesson.startingPointVariant ?? "control",
-        "$feature/onboarding-skip-starting-point": answers?.firstLesson.startingPointVariant ?? "control",
-        first_level_variant: firstLevel,
-        "$feature/first-level-test": firstLevel,
-        drag_reply_variant: dragReply,
-        "$feature/drag-and-drop-for-higher-levels": dragReply,
+        // Describes the actual UI, including fallback. Only an assignment gets a flag tag.
+        onboarding_variant:variant,
+        ...(validFlags.mini===variant?{"$feature/mini-lesson-onboarding":variant}:{}),
+        ...(answers?.firstLesson.startingPointVariant ? {
+          starting_point_variant: answers.firstLesson.startingPointVariant,
+          "$feature/onboarding-skip-starting-point": answers.firstLesson.startingPointVariant,
+        } : {}),
+        ...(validFlags.first===firstLevel?{first_level_variant:firstLevel,"$feature/first-level-test":firstLevel}:{}),
+        ...(validFlags.drag===dragReply?{drag_reply_variant:dragReply,"$feature/drag-and-drop-for-higher-levels":dragReply}:{}),
       });
     },
-    [captureEvent, variant, preview, assignedFirstLevel, assignedDragReply],
+    [captureEvent, variant, preview, assignedFirstLevel, assignedDragReply,validFlags],
   );
 
   const commit = useCallback((next: OnboardingState) => {
@@ -138,8 +149,8 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
     next = {...next,answers:{...next.answers,onboardingVariant:variant,dragReplyVariant:next.answers.dragReplyVariant??assignedDragReply,firstLevelVariant:next.answers.firstLevelVariant??assignedFirstLevel}};
     stateRef.current = next;
     setState(next);
-    writeLocalState(next, preview ? previewKey : undefined);
-  }, [variant, preview, assignedFirstLevel, assignedDragReply, previewKey]);
+    if(!review)writeLocalState(next, preview ? previewKey : undefined);
+  }, [variant, review, preview, assignedFirstLevel, assignedDragReply, previewKey]);
 
   // ---------------------------------------------------------------------------
   // Server sync: debounced, one request at a time, merges on revision conflicts.
@@ -218,6 +229,13 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
   useEffect(() => {
     if (initRef.current) return;
     initRef.current = true;
+    if(review){
+      const example=graphicsPreview(review.step,review.match,review.finish,review.speaking,review.warmup,review.intro);
+      stepRef.current=review.step;
+      setStep(review.step);
+      commit(markStarted(example,review.step,new Date()));
+      return;
+    }
     void (async () => {
       const restarting = !preview && searchParams.get("restart") === "1";
       if (restarting) {
@@ -260,22 +278,39 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
       if (fresh) track(ONBOARDING_EVENTS.started, { mode });
       if (nextAccount.kind !== "guest") scheduleSave();
     })();
-  }, [commit, mode, router, scheduleSave, searchParams, track, preview, assignedFirstLevel, assignedDragReply, previewKey]);
+  }, [commit, mode, router, scheduleSave, searchParams, track, preview, assignedFirstLevel, assignedDragReply, previewKey, variant]);
 
   const dragExposure = useRef(false);
   useEffect(()=>{
-    if(preview || !state || step!=="first_lesson" || dragExposure.current)return;
-    dragExposure.current=true;
-    captureEvent("$feature_flag_called", {"$feature_flag":"drag-and-drop-for-higher-levels", "$feature_flag_response":state.answers.dragReplyVariant??"control"});
-  },[preview,state,step,captureEvent]);
+    if(preview || !state || step!=="first_lesson" || dragExposure.current || !validFlags.drag || validFlags.drag!==state.answers.dragReplyVariant || state.answers.firstLesson.startingPointVariant==="test" || (!state.answers.firstLesson.startingPointVariant && assignedShort==="test"))return;
+    const arm=validFlags.drag;
+    const selector=arm==="test"?'[data-testid="drag-reply"]':'[data-testid="writing-exercise"]';
+    return observeShown(document.querySelector(selector),()=>{
+      dragExposure.current=true;
+      captureEvent("$feature_flag_called", {"$feature_flag":"drag-and-drop-for-higher-levels", "$feature_flag_response":arm});
+    });
+  },[preview,state,step,captureEvent,validFlags.drag,assignedShort]);
   const loaded = state !== null;
+  const miniExposure=useRef(false);
+  useEffect(()=>{
+    if(preview || !loaded || miniExposure.current || !posthog || validFlags.mini!==variant)return;
+    return observeShown(document.querySelector('[data-testid="onboarding-step"]'),()=>{
+      // Never report a replacement arm from a later SDK refresh.
+      if(posthog.getFeatureFlag(MINI_LESSON_ONBOARDING_FLAG,{send_event:false})!==variant)return;
+      miniExposure.current=true;
+      posthog.getFeatureFlag(MINI_LESSON_ONBOARDING_FLAG);
+    });
+  },[posthog,preview,loaded,step,validFlags.mini,variant]);
   const firstLevelExposure = useRef(false);
   useEffect(() => {
-    if (preview || !state || firstLevelExposure.current || !["vocab_basic", "first_lesson"].includes(step)) return;
-    firstLevelExposure.current = true;
-    track(ONBOARDING_EVENTS.firstLevelAssigned);
-    captureEvent("$feature_flag_called", {"$feature_flag":"first-level-test", "$feature_flag_response":state.answers.firstLevelVariant??"control"});
-  }, [preview, state, step, captureEvent, track]);
+    if (preview || !state || !validFlags.first || validFlags.first!==state.answers.firstLevelVariant || firstLevelExposure.current || !["vocab_basic", "first_lesson"].includes(step)) return;
+    const arm=validFlags.first;
+    return observeShown(document.querySelector('[data-testid="onboarding-step"]'),()=>{
+      firstLevelExposure.current = true;
+      track(ONBOARDING_EVENTS.firstLevelAssigned);
+      captureEvent("$feature_flag_called", {"$feature_flag":"first-level-test", "$feature_flag_response":arm});
+    });
+  }, [preview, state, step, captureEvent, track,validFlags.first]);
   const lastViewedStep = useRef<StepId | null>(null);
   useEffect(() => {
     if (!loaded || lastViewedStep.current === step) return;
@@ -287,6 +322,8 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
 
   // Abandonment: one beacon and one analytics event when the page is hidden mid-flow.
   useEffect(() => {
+    // A preview iframe closing during reset must not restore the previous run.
+    if (preview) return;
     const onHide = () => {
       const current = stateRef.current;
       const currentStep = stepRef.current;
@@ -294,11 +331,11 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
       const last = lastCompletedStep(current);
       track(ONBOARDING_EVENTS.abandoned, { step: currentStep, last_completed_step: last });
       commit(markAbandoned(current, currentStep, new Date()));
-      if (!preview && accountRef.current.kind !== "guest") sendAbandonBeacon(currentStep, last);
+      if (accountRef.current.kind !== "guest") sendAbandonBeacon(currentStep, last);
     };
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
-  }, [commit, track]);
+  }, [commit, track, preview]);
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -314,6 +351,7 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
 
   const goTo = useCallback(
     (target: StepId, from: OnboardingState) => {
+      fromChallenge.current = stepRef.current === "learning_pain" && target === "reviews";
       stepRef.current = target;
       // Lock immediately so a second tap can't complete the newly mounted step.
       navLockUntilRef.current = Date.now() + NAV_LOCK_MS;
@@ -345,7 +383,7 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
       // on the reflection), so editing one answer doesn't mean re-walking the flow.
       const steps = stepsFor(updated.answers, preview);
       const ahead = steps.slice(steps.indexOf(from) + 1);
-      const target = ahead.find((candidate) => !isStepComplete(candidate, updated)) ?? nextStep(from, updated.answers, preview) ?? "paywall";
+      const target = from === "using_pain" ? "timing" : ahead.find((candidate) => !isStepComplete(candidate, updated)) ?? nextStep(from, updated.answers, preview) ?? "paywall";
       track(ONBOARDING_EVENTS.stepCompleted, { step: from });
       goTo(target, updated);
     },
@@ -361,7 +399,16 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
   }, [goTo, preview]);
 
   const ensureSession = useCallback(async () => {
-    if (preview) {const {data:{user}}=await createClient().auth.getUser();if(user)return true;const {error}=await createClient().auth.signInAnonymously();return !error;}
+    if(review && !reviewScoringEnabled())return false;
+    if (preview) {
+      try {
+        const {auth}=createClient();
+        const {data:{user}}=await auth.getUser();
+        if(user)return true;
+        const {data,error}=await auth.signInAnonymously();
+        return !error && !!data.session;
+      } catch { return false; }
+    }
     if (accountRef.current.kind !== "guest") return true;
     try {
       const { error } = await createClient().auth.signInAnonymously();
@@ -374,7 +421,7 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
     } catch {
       return false;
     }
-  }, [scheduleSave, preview]);
+  }, [scheduleSave, preview, review]);
 
   /**
    * Writes the "Did we get this right?" playback while the building animation
@@ -382,7 +429,7 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
    */
   const writeInsight = useCallback(async () => {
     const current = stateRef.current;
-    if (!current || currentInsight(current.answers)) return;
+    if (review || !current || currentInsight(current.answers)) return;
     const key = insightKey(current.answers);
     let insight = null;
     try {
@@ -438,11 +485,14 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
     );
   }
 
-  if (step === "paywall" && preview) return <PreviewPaywall state={state}/>;
+  // Keep the very same flight mounted while the screen underneath changes.
+  const sendOff = flight && <LetterFlight key="flight" origin={flight} onFinish={land} />;
 
   if (step === "paywall") {
     return (
-      <PaywallStep
+      <>
+      <PlanArrival fromLetter={Boolean(flight)}>
+      {preview ? <PreviewPaywall state={state}/> : <PaywallStep
         state={state}
         track={track}
         mode={mode}
@@ -465,7 +515,10 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
         onNotNow={() => {
           void saveNow().finally(() => router.push("/"));
         }}
-      />
+      />}
+      </PlanArrival>
+      {sendOff}
+      </>
     );
   }
 
@@ -482,9 +535,10 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
 
   const wide = step === "reflect" ? "xl" : step === "commitment" || step === "reviews" || (step === "first_lesson" && ["frame","chat","discussion"].includes(state.answers.firstLesson.phase));
 
-  return (
-    <Shell wide={wide}>
-      <LiveRegion message={announcement} />
+  // Only the development comparison can render the archived layout.
+  const animated = review?.arm !== "control";
+  const passage = animated && usesPassage(step);
+  const content=(
       <div
         key={step}
         data-onboarding-variant={variant}
@@ -500,8 +554,9 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
         {step === "vocab_advanced" ? <VocabRecognitionStep {...props} band="advanced" /> : null}
         {step === "experience" ? <ExperienceStep {...props} /> : null}
         {step === "using_pain" ? <UsingPainStep {...props} /> : null}
+        {step === "timing" ? <TimingStep {...props} /> : null}
         {step === "learning_pain" ? <LearningPainStep {...props} /> : null}
-        {step === "reviews" ? <ReviewsStep {...props} /> : null}
+        {step === "reviews" ? <ReviewsStep {...props} fromChallenge={fromChallenge.current} /> : null}
         {step === "calibration" ? <CalibrationStep {...props} /> : null}
         {step === "pronunciation" ? <PronunciationStep {...props} ensureSession={ensureSession} /> : null}
         {step === "availability" ? <AvailabilityStep {...props} /> : null}
@@ -511,6 +566,7 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
         {step === "commitment" ? (
           <CommitmentStep
             {...props}
+            onSeal={setFlight}
             defaultName={account.firstName}
             next={(patch) => {
               advance(patch);
@@ -519,6 +575,17 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
           />
         ) : null}
       </div>
+  );
+  return (
+    <>
+    <Shell wide={wide} passage={passage}>
+      <IslandJourney active={animated} goal={state.answers.goal.primary} variant={review?.arm} step={step}>
+      <OnboardingSuccessCelebrations/>
+      <LiveRegion message={announcement} />
+      {passage?<Passage step={step} navReady={navReady} answers={state.answers} progress={props.progress} back={flight ? null : props.back}>{content}</Passage>:content}
+      </IslandJourney>
     </Shell>
+    {sendOff}
+    </>
   );
 }

@@ -33,52 +33,61 @@ export default function PrepareIslandLessonPage() {
   const { t } = useLanguage();
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    const response = await fetch(`/api/topic-islands/${islandId}`, { cache: "no-store" });
-    if (!response.ok) {
-      setError(t("We couldn't load this island. Please return to your islands and try again."));
-      return;
-    }
-    const next = (await response.json()) as IslandResponse;
-    setData(next);
+  const mounted = useRef(true);
+  const loadRequest = useRef<AbortController | null>(null);
+  const generationRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    startedGeneration.current = false;
+    setData(null); setError("");
+    return () => {
+      mounted.current = false;
+      loadRequest.current?.abort(); loadRequest.current = null;
+      generationRequest.current?.abort(); generationRequest.current = null;
+      startedGeneration.current = false;
+    };
   }, [islandId]);
+  const load = useCallback(async (): Promise<IslandResponse | null> => {
+    if (loadRequest.current) return null;
+    const controller = new AbortController(); loadRequest.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(`/api/topic-islands/${islandId}`, { cache: "no-store", signal: controller.signal });
+      const next = await response.json().catch(() => null) as IslandResponse | null;
+      if (!response.ok || !next?.island) throw new Error();
+      if (mounted.current && loadRequest.current === controller) setData(next);
+      return next;
+    } catch {
+      if (mounted.current && loadRequest.current === controller) setError(t("We couldn't load this island. Please try again."));
+      return null;
+    } finally { window.clearTimeout(timer); if (loadRequest.current === controller) loadRequest.current = null; }
+  }, [islandId, t]);
 
   const startOrResume = useCallback(async () => {
-    if (startedGeneration.current) return;
+    if (startedGeneration.current || !mounted.current) return;
     startedGeneration.current = true;
     setError("");
-    const reviewVocabRaw = searchParams.get("reviewVocab");
-    let reviewVocab: unknown;
+    const controller = new AbortController(); generationRequest.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 90000);
     try {
-      reviewVocab = reviewVocabRaw ? JSON.parse(reviewVocabRaw) : undefined;
-    } catch {
-      reviewVocab = undefined;
-    }
-    let lastError = "";
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const response = await fetch(`/api/topic-islands/${islandId}/generate-batch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sentenceStyle: searchParams.get("sentenceStyle") ?? undefined,
-          reviewVocab,
-        }),
-      });
-      if (response.ok || response.status === 409) {
-        lastError = "";
-        break;
+      const reviewVocabRaw = searchParams.get("reviewVocab");
+      let reviewVocab: unknown;
+      try { reviewVocab = reviewVocabRaw ? JSON.parse(reviewVocabRaw) : undefined; } catch { reviewVocab = undefined; }
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const response = await fetch(`/api/topic-islands/${islandId}/generate-batch`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+          body: JSON.stringify({ sentenceStyle: searchParams.get("sentenceStyle") ?? undefined, reviewVocab }),
+        });
+        if (response.ok || response.status === 409) { await load(); return; }
+        if (attempt === 1) {
+          const result = await response.json().catch(() => null);
+          throw new Error(typeof result?.error === "string" ? result.error : t("We couldn't finish the example sentences."));
+        }
       }
-      const result = await response.json().catch(() => ({}));
-      lastError =
-        typeof result.error === "string"
-          ? result.error
-          : t("We couldn't finish the example sentences.");
-      if (attempt === 0) {
-        await new Promise((resolve) => window.setTimeout(resolve, 600));
-      }
-    }
-    if (lastError) setError(lastError);
-    await load();
+    } catch (error) {
+      if (generationRequest.current === controller) startedGeneration.current = false;
+      if (mounted.current && generationRequest.current === controller) setError(controller.signal.aborted ? t("Lesson preparation is taking longer than expected. Please try again.") : (error as Error).message || t("We couldn't prepare the lesson. Please try again."));
+    } finally { window.clearTimeout(timer); if (generationRequest.current === controller) generationRequest.current = null; }
   }, [islandId, load, searchParams, t]);
 
   useEffect(() => {
@@ -86,7 +95,7 @@ export default function PrepareIslandLessonPage() {
   }, [load]);
 
   useEffect(() => {
-    if (!data?.island || data.learn_ready) return;
+    if (error || !data?.island || data.island.id !== islandId || data.learn_ready) return;
     if (
       data.island.status === "draft" ||
       data.island.status === "error" ||
@@ -94,16 +103,16 @@ export default function PrepareIslandLessonPage() {
     ) {
       void startOrResume();
     }
-  }, [data, startOrResume]);
+  }, [data, islandId, startOrResume, error]);
 
   useEffect(() => {
-    if (!data || data.learn_ready || data.island?.status === "error") return;
+    if (error || !data || data.learn_ready || data.island?.status === "error") return;
     const interval = window.setInterval(() => void load(), 1_500);
     return () => window.clearInterval(interval);
-  }, [data, load]);
+  }, [data, load, error]);
 
   useEffect(() => {
-    if (!data?.learn_ready) return;
+    if (!data?.learn_ready || data.island?.id !== islandId) return;
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.delete("reviewVocab");
     nextParams.delete("sentenceStyle");
@@ -123,7 +132,8 @@ export default function PrepareIslandLessonPage() {
             type="button"
             onClick={() => {
               startedGeneration.current = false;
-              void startOrResume();
+              setError("");
+              void load().then(next => { if (next?.island && !next.learn_ready) void startOrResume(); });
             }}
             className="mt-5 rounded-xl bg-[var(--lingo-navy)] px-5 py-3 text-sm font-bold text-white"
           >

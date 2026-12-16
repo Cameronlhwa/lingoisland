@@ -115,7 +115,7 @@ function sublineFor(answers: OnboardingAnswers, plan: LearningPlan): string {
   const destination = destinationFor(answers);
   const minutes = plan.minutesPerDay;
   const customGoal = answers.goal.primary === "other" ? normalizeCustomText(answers.goal.otherText) : null;
-  if (customGoal) return `${minutes} minutes a day toward ${customGoal}.`;
+  if (customGoal && !effectiveInterestKeys(answers.goal.primary,answers.interests.keys).includes("hsk_certification")) return `${minutes} minutes a day toward ${customGoal}.`;
   return `${minutes} minutes a day toward ${destination}.`;
 }
 

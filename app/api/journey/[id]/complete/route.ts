@@ -1,3 +1,4 @@
+import { journeyLessonContinuation } from "@/lib/journey/lessonContinuation"
 import { readLesson } from "@/lib/journey/teaching/store"
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
@@ -95,19 +96,25 @@ export async function POST(
 
     // node_type column may not exist yet in DB; use step_order < 100 to identify islands.
     // Stories use step_order 102 and 105 in the legacy schema.
-    const { data: all } = await supabase
+    const { data: all, error: progressError } = await supabase
       .from('journey_islands')
       .select('completed_at, step_order')
       .eq('journey_id', params.id)
 
-    const islandRows = (all ?? []).filter((r) => Number(r.step_order ?? 0) < 100)
-    const done = islandRows.length > 0 && islandRows.every((r) => r.completed_at)
+    if (progressError || !all) {
+      return NextResponse.json({ error: 'Could not load the next lesson. Please try again.' }, { status: 503 })
+    }
+    const continuation = journeyLessonContinuation(all)
+    const done = continuation.journeyCompleted
 
     if (done) {
-      await supabase
+      const { error: completionError } = await supabase
         .from('journeys')
         .update({ completed_at: now })
         .eq('id', params.id)
+      if (completionError) {
+        return NextResponse.json({ error: 'Could not finish your journey. Please try again.' }, { status: 503 })
+      }
 
       if (journeyRow.curriculum_unit_id) {
         try {
@@ -121,7 +128,7 @@ export async function POST(
       }
     }
 
-    return NextResponse.json({ ok: true, journeyCompleted: !!done })
+    return NextResponse.json({ ok: true, ...continuation })
   } catch (e) {
     console.error('[journey/complete]', e)
     return NextResponse.json({ error: 'Internal error' }, { status: 500 })

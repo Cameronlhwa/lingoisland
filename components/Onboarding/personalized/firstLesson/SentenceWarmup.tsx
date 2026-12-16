@@ -1,10 +1,11 @@
 "use client";
+import {useTileMotion} from "./useTileMotion";
 import {WarmupSpeaking} from "./WarmupSpeaking";
 import {pinyin} from "pinyin-pro";
 import {useState} from "react";
 import type {WritingPractice} from "@/lib/lessons/curriculum";
 import {CARD_BORDER,GREEN,MUTED,NAVY,PrimaryButton,SKY_PALE} from "../ui";
-import {say} from "./lessonSpeech";
+import {useLessonSpeech} from "./lessonSpeech";
 import {celebrateCorrectAnswer} from "./CorrectCelebration";
 import {Feedback} from "./LessonActivities";
 
@@ -24,6 +25,8 @@ function readDraft(value:string,warmup:NonNullable<WritingPractice["warmup"]>):D
 }
 /** A scaffold followed by optional, genuinely assessed pronunciation before the open reply. */
 export function SentenceWarmup({practice,value,onChange,onMistake,onUnavailable,ensureSession}:{practice:WritingPractice;ensureSession?:()=>Promise<boolean>;value:string;onChange:(value:string)=>void;onMistake:()=>void;onUnavailable:()=>void}) {
+  const motion=useTileMotion<HTMLElement>();
+  const say=useLessonSpeech();
  const warmup=practice.warmup!;
  const draft=readDraft(value,warmup),[retry,setRetry]=useState(false);
  const [showPinyin,setShowPinyin]=useState(false),[showEnglish,setShowEnglish]=useState(false);
@@ -32,13 +35,15 @@ export function SentenceWarmup({practice,value,onChange,onMistake,onUnavailable,
  const save=(next:Draft)=>{setRetry(false);onChange(JSON.stringify(next));};
  const place=(token:number,slot:number)=>{
   if(draft.phase!=="fill"||!Number.isInteger(token)||token<0||token>=warmup.answers.length)return;
+  if(draft.slots[slot]===token)return;
+  motion.move("warmup-word-"+token,"warmup-slot-"+slot);
   const slots=draft.slots.map(n=>n===token?null:n);slots[slot]=token;save({...draft,slots});
  };
  const check=()=>{
-  if(acceptedWarmupSentence(warmup,draft.slots)){celebrateCorrectAnswer();save({...draft,phase:"say"});say(sentence.hanzi,onUnavailable);}
+  if(acceptedWarmupSentence(warmup,draft.slots)){motion.cue?.("win");celebrateCorrectAnswer();save({...draft,phase:"say"});say(sentence.hanzi,onUnavailable);}
   else {setRetry(true);onMistake();}
  };
- return <section data-testid="sentence-warmup" aria-label="Guided sentence practice">
+ return <section ref={motion.root} data-testid="sentence-warmup" aria-label="Guided sentence practice">
   {draft.phase==="fill" ? <>
    <h3 className="text-xl font-bold" style={{color:NAVY}}>Try the pattern first</h3>
    <p className="mt-2 text-sm leading-relaxed" style={{color:MUTED}}>Drag the words into the gaps, or tap them in order. Tap a filled gap to undo.</p>

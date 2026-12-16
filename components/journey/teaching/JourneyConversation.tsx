@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { pinyin } from "pinyin-pro";
 import { conversationParts, isUnavailableChatMessage } from "@/lib/journey/teaching/chatReply";
-import { ArrowUp, Check, Loader2, Volume2 } from "lucide-react";
+import { ArrowUp, Check, Loader2 } from "lucide-react";
 import HuahuaAvatar from "@/components/app/HuahuaAvatar";
-import { say } from "@/components/Onboarding/personalized/firstLesson/lessonSpeech";
+import { JourneyAudio } from "./JourneyLessonUI";
 import type { JourneyLesson, LessonProgress } from "@/lib/journey/teaching/curriculum";
 import styles from "./JourneyLessonPlayer.module.css";
 
@@ -87,13 +87,11 @@ export default function JourneyConversation({ islandId, lesson, messages, onMess
   const lastParts = last?.role === "assistant" ? conversationParts(last.content) : null;
   const needsRecovery = last?.role === "assistant" && isUnavailableChatMessage(last.content);
   const suggestions = last?.role === "assistant" ? (last.suggestions?.length ? last.suggestions : lastParts?.suggestions ?? []) : [];
-  const hasReply = visibleMessages.some(message => message.role === "user");
 
   return <section className={styles.chat} data-testid="journey-conversation" aria-label="Conversation with Huahua">
     <header className={styles.chatHeader}>
       <HuahuaAvatar className={styles.chatAvatar} />
       <div><h2>Huahua</h2><p>Put it into practice with Huahua</p></div>
-      {hasReply && <button type="button" className={styles.chatFinish} disabled={busy} onClick={onComplete}><Check size={14} aria-hidden /><span>Finish this lesson</span></button>}
     </header>
     <p className={styles.chatMission}>Try using {lesson.objective.pattern} and your new words.</p>
     <div ref={threadRef} className={styles.chatThread} role="log" aria-label="Messages" aria-live="polite" tabIndex={0}>
@@ -109,7 +107,7 @@ export default function JourneyConversation({ islandId, lesson, messages, onMess
         {message.role === "assistant" && <>
           {pinyinOpen[pinyinKey] && <p className={styles.chatPinyin} id={`journey-pinyin-${index}`}>{pronunciation}</p>}
           <div className={styles.chatTools}>
-            <button type="button" className={styles.chatListen} aria-label={`Listen to Huahua’s message ${index + 1}`} onClick={() => say(parts.message, () => setError("Audio isn’t available right now."))}><Volume2 size={14} aria-hidden />Listen</button>
+            <JourneyAudio text={parts.message} ariaLabel={`Listen to Huahua’s message ${index + 1}`}/>
             <button type="button" className={styles.chatListen} aria-expanded={!!pinyinOpen[pinyinKey]} aria-controls={`journey-pinyin-${index}`} onClick={() => setPinyinOpen(current => ({ ...current, [pinyinKey]: !current[pinyinKey] }))}>{pinyinOpen[pinyinKey] ? "Hide pinyin" : "Show pinyin"}</button>
             <button type="button" className={styles.chatListen} aria-expanded={!!meanings[parts.message]?.open} disabled={meanings[parts.message]?.loading} onClick={() => void toggleMeaning(parts.message)}>{meanings[parts.message]?.loading ? "Loading meaning…" : meanings[parts.message]?.error ? "Retry meaning" : meanings[parts.message]?.open ? "Hide meaning" : "Show meaning"}</button>
           </div>
@@ -133,6 +131,13 @@ export default function JourneyConversation({ islandId, lesson, messages, onMess
           <button type="submit" aria-label="Send reply" disabled={busy || !input.trim()}>{busy ? <Loader2 size={19} className={styles.spinner} aria-hidden /> : <ArrowUp size={21} aria-hidden />}</button>
         </form>
       </>}
+    </div>
+    <div className={styles.chatCompletion}>
+      <div><h3>Ready to move on?</h3><p id="journey-completion-help">Complete anytime, or keep chatting above.</p></div>
+      <button type="button" className={styles.chatFinish} aria-describedby="journey-completion-help" onClick={() => {
+        controllerRef.current?.abort();
+        onComplete();
+      }}><span>Complete lesson</span><Check size={16} aria-hidden /></button>
     </div>
   </section>;
 }

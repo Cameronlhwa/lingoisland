@@ -1,3 +1,4 @@
+import { makeShortCourse } from "./shortCourse";
 import { LESSON_BANK } from "./bank";
 import { CHAT_TEMPLATES } from "./templates";
 import { makeBudgetCourse, type CourseTier } from "./budgetCourseContent";
@@ -24,6 +25,7 @@ export function isOnboardingAudioTarget(text: string): boolean {
     collect(CHAT_TEMPLATES);
     for (const goal of ["heritage", "work", "school", "travel", "everyday", "other"] as const) {
       for (const tier of [1,2,3,4,5,6] as CourseTier[]) {
+        collect(makeShortCourse(tier,goal,{goal:{primary:goal},interests:{keys:[]},firstLevelVariant:"control"} as unknown as OnboardingAnswers));
         for (const variant of [0,1]) {
           for (const firstLevelVariant of ["control", "test"] as const) {
             collect(makeBudgetCourse(tier, goal, variant, {goal:{primary:goal}, interests:{keys:[]}, firstLevelVariant} as unknown as OnboardingAnswers));

@@ -1,8 +1,10 @@
 "use client";
+import {useMatchProgress} from "../Passage";
+import {useTileMotion} from "./useTileMotion";
 import tileStyles from "./SentenceTiles.module.css";
 import { isCorrectBuildAnswer } from "@/lib/lessons/buildAnswer";
 import {meaningQuizChoices} from "@/lib/onboarding/personalized/firstLesson/quizChoices";
-import { say } from "./lessonSpeech";
+import {useLessonSpeech} from "./lessonSpeech";
 export { say } from "./lessonSpeech";
 import { ConversationPrompt } from "./ConversationPrompt";
 import { CorrectCelebration } from "./CorrectCelebration";
@@ -53,6 +55,7 @@ function startWordDrag(event: DragEvent<HTMLButtonElement>, id: string) {
 }
 
 export function AudioButton({ text, label = "Hear it", onUnavailable }: { text: string; label?: string; onUnavailable?: () => void }) {
+  const say=useLessonSpeech();
   return <button type="button" onClick={() => say(text, onUnavailable)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: GREEN }} aria-label={`${label}: ${text}`}><Volume2 size={18} aria-hidden /><span>{label}</span></button>;
 }
 export function RouteIcon({ route }: { route: AuthoredLesson["route"] }) {
@@ -72,6 +75,7 @@ export function Feedback({ children, correct = false }: { children: React.ReactN
   return <div role="status" className={`mt-4 rounded-2xl border px-4 py-3 text-sm leading-relaxed ${correct ? "lesson-correct" : ""}`} style={{ borderColor: correct ? GREEN : CARD_BORDER, background: correct ? "#EFF7F2" : SKY_PALE, color: NAVY }}>{correct && <CorrectCelebration/>}{correct && <Check className="mr-2 inline" size={17} aria-hidden />}{children}</div>;
 }
 function Choice({ selected, children, onClick, testId, audioText, onUnavailable }: { selected: boolean; children: React.ReactNode; onClick: () => void; testId?: string; audioText?: string; onUnavailable?: () => void }) {
+  const say=useLessonSpeech();
   return <div className="relative min-w-0 flex-1">
     <button type="button" data-testid={testId} aria-pressed={selected} onClick={onClick} className={`w-full rounded-2xl border-2 px-3 text-center focus-visible:outline focus-visible:outline-2 ${audioText ? "min-h-[108px] pb-4 pt-10" : "min-h-[74px] py-3"}`} style={{ borderColor: selected ? GREEN : CARD_BORDER, background: selected ? "#EFF7F2" : "white", color: NAVY }}>{children}</button>
     {audioText && <button type="button" aria-label={`Hear ${audioText}`} onClick={() => say(audioText, onUnavailable)} className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2" style={{ color: GREEN }}><Volume2 size={18} aria-hidden /></button>}
@@ -80,6 +84,7 @@ function Choice({ selected, children, onClick, testId, audioText, onUnavailable 
 export function MeaningQuiz({ pairs, targetIndex = 0, listening = false, silent = false, onMistake, onComplete, onUnavailable }: {
   pairs: MatchPair[]; targetIndex?: number; listening?: boolean; silent?: boolean; onMistake: (id: string) => void; onComplete: () => void; onUnavailable: () => void;
 }) {
+  const say=useLessonSpeech();
   const target = pairs[targetIndex] ?? pairs[0];
   const choices = meaningQuizChoices(pairs,target);
   const [selected, setSelected] = useState<string | null>(null);
@@ -100,6 +105,8 @@ export function MeaningQuiz({ pairs, targetIndex = 0, listening = false, silent 
   </div>;
 }
 export function MatchWords({ pairs, onComplete, onMistake, onUnavailable }: { pairs: MatchPair[]; onComplete: () => void; onMistake: (id: string) => void; onUnavailable: () => void }) {
+  const motion=useTileMotion<HTMLDivElement>();
+  const say=useLessonSpeech();
   const [selected, setSelected] = useState<string | null>(null);
   const [matched, setMatched] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -107,39 +114,49 @@ export function MatchWords({ pairs, onComplete, onMistake, onUnavailable }: { pa
     if (matched.includes(id) || matched.includes(wordId)) return;
     const word = pairs.find(p => p.id === wordId); if (!word) return;
     if (id !== wordId) { onMistake(wordId); setMessage(`${word.hanzi} means “${word.label}”. Match those two.`); setSelected(null); return; }
+    motion.move("match-tile-"+wordId,"match-slot-"+id,matched.length+1===pairs.length?"last":"match");
     setMatched(previous => [...previous, id]); setSelected(null); setMessage(`Matched: ${word.hanzi} — ${word.label}.`); say(word.hanzi, onUnavailable);
   };
+  useMatchProgress(matched.length,pairs.length);
   const done = matched.length === pairs.length;
-  return <div data-testid="lesson-match"><p className="text-sm leading-relaxed" style={{ color: MUTED }}>Drag words to their meanings, or tap a word and then its meaning.</p>
-    <div className="mt-4 grid grid-cols-2 gap-4"><div className="flex flex-col gap-3">{pairs.map(p => <button key={p.id} type="button" draggable={!matched.includes(p.id)} disabled={matched.includes(p.id)} data-testid={`match-tile-${p.id}`} aria-pressed={selected === p.id} onDragStart={e => startWordDrag(e, p.id)} onClick={() => { setSelected(p.id); say(p.hanzi, onUnavailable); }} className="min-h-24 rounded-2xl border-2 px-2 py-3" style={{ borderColor: selected === p.id ? GREEN : CARD_BORDER, background: matched.includes(p.id) ? "#EFF7F2" : "white", color: NAVY }}><span className="block text-xl font-bold" lang="zh-CN">{p.hanzi}</span><span className="text-sm" style={{ color: MUTED }}>{p.pinyin}</span>{matched.includes(p.id) && <Check className="mx-auto mt-1" size={17} aria-label="Matched" />}</button>)}</div>
-    <div className="flex flex-col gap-3">{[...pairs].reverse().map(p => <button key={p.id} type="button" data-testid={`match-slot-${p.id}`} disabled={matched.includes(p.id)} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); place(p.id, e.dataTransfer.getData("text/plain")); }} onClick={() => selected && place(p.id, selected)} className="min-h-24 rounded-2xl border border-dashed px-2 text-sm font-semibold" style={{ borderColor: matched.includes(p.id) ? GREEN : CARD_BORDER, background: SKY_PALE, color: NAVY }}>{p.label}{matched.includes(p.id) && <Check className="mx-auto mt-2" size={17} aria-hidden />}</button>)}</div></div>
+  return <div ref={motion.root} data-testid="lesson-match">
+    {motion.cue&&<div className="pair-progress" data-testid="pair-progress" aria-hidden="true">
+      <span>{matched.length} / {pairs.length} matched</span>
+      {pairs.map((pair,i)=><i key={pair.id} data-earned={i<matched.length}/>)}
+    </div>}<p className="text-sm leading-relaxed" style={{ color: MUTED }}>Drag words to their meanings, or tap a word and then its meaning.</p>
+    <div className="mt-4 grid grid-cols-2 gap-4"><div className="flex flex-col gap-3">{pairs.map(p => <button key={p.id} type="button" draggable={!matched.includes(p.id)} disabled={matched.includes(p.id)} data-testid={`match-tile-${p.id}`} data-matched={matched.includes(p.id)} aria-pressed={selected === p.id} onDragStart={e => startWordDrag(e, p.id)} onClick={() => { motion.cue?.("drop"); setSelected(p.id); say(p.hanzi, onUnavailable); }} className="min-h-24 rounded-2xl border-2 px-2 py-3" style={{ borderColor: selected === p.id ? GREEN : CARD_BORDER, background: matched.includes(p.id) ? "#EFF7F2" : "white", color: NAVY }}><span className="block text-xl font-bold" lang="zh-CN">{p.hanzi}</span><span className="text-sm" style={{ color: MUTED }}>{p.pinyin}</span>{matched.includes(p.id) && <Check className="mx-auto mt-1" size={17} aria-label="Matched" />}</button>)}</div>
+    <div className="flex flex-col gap-3">{[...pairs].reverse().map(p => <button key={p.id} type="button" data-testid={`match-slot-${p.id}`} data-matched={matched.includes(p.id)} disabled={matched.includes(p.id)} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); place(p.id, e.dataTransfer.getData("text/plain")); }} onClick={() => selected && place(p.id, selected)} className="min-h-24 rounded-2xl border border-dashed px-2 text-sm font-semibold" style={{ borderColor: matched.includes(p.id) ? GREEN : CARD_BORDER, background: SKY_PALE, color: NAVY }}>{p.label}{matched.includes(p.id) && <Check className="mx-auto mt-2" size={17} aria-hidden />}</button>)}</div></div>
     {message && <Feedback key={matched.length} correct={done && message.startsWith("Matched:")}>{message}</Feedback>}
     <PrimaryButton mobileSticky className="mt-6" disabled={!done} data-testid="lesson-match-continue" onClick={onComplete}>Continue</PrimaryButton>
   </div>;
 }
 export function BuildSentence({ prompt, options, supported = false, onComplete, onMistake, onUnavailable, onAnswer }: { onAnswer?: (order: string[]) => void; prompt: BuildPrompt; options?: MatchPair[]; supported?: boolean; onComplete: () => void; onMistake: (id: string) => void; onUnavailable: () => void }) {
+  const motion=useTileMotion<HTMLDivElement>();
+  const say=useLessonSpeech();
   const [order, setOrder] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<"correct" | "retry" | null>(null);
   const [hint, setHint] = useState(false);
   const variable = prompt.chunks.find(c => c.id === prompt.slotId) ?? prompt.chunks[1] ?? prompt.chunks[0];
   const choices = supported && (prompt.options ?? options) ? [...(prompt.options ?? options)!].reverse().map(p => ({ id: p.id, label: p.hanzi, pinyin: p.pinyin, meaning: p.label })) : [...prompt.chunks.slice(1), prompt.chunks[0]];
-  const add = (id: string) => { if (result === "correct") return; setResult(null); if (supported) setSelected(id); else setOrder(prev => prev.includes(id) ? prev : [...prev, id]); };
+  const add = (id: string) => {
+    if (result === "correct" || !choices.some(c=>c.id===id) || (!supported&&order.includes(id))) return;
+    motion.move("build-chunk-"+id,"placed-chunk-"+id); setResult(null); if (supported) setSelected(id); else setOrder(prev => prev.includes(id) ? prev : [...prev, id]); };
   const correct = supported ? selected === variable.id : isCorrectBuildAnswer(prompt, order);
-  return <div className={tileStyles.workbench} data-testid="lesson-build" data-correct-order={prompt.order.join(",")}>
+  return <div ref={motion.root} className={tileStyles.workbench} data-testid="lesson-build" data-correct-order={prompt.order.join(",")}>
     <ConversationPrompt prompt={`Say this in Mandarin: ${prompt.result.meaning}`} onUnavailable={onUnavailable}/>
     <p className="mb-4 text-sm" style={{ color: MUTED }}>{supported ? "Choose the missing word or phrase to complete the sentence below." : "Tap the words or phrases below in order to build this sentence."}</p>
     <div className={`${tileStyles.tray} mt-4 rounded-2xl border border-dashed`} style={{ background: SKY_PALE, borderColor: CARD_BORDER }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); add(e.dataTransfer.getData("text/plain")); }} aria-label="Sentence area" data-testid="lesson-build-tray">
       {supported ? prompt.chunks.map(chunk => {
         const missing = chunk.id === variable.id;
         const chosen = missing ? choices.find(c => c.id === selected) : chunk;
-        return <span key={chunk.id} className={`px-2 py-1 text-center ${missing ? "border-b-2 border-dashed" : ""}`}>
+        return <span data-testid={missing&&chosen?"placed-chunk-"+chosen.id:undefined} key={chunk.id} className={`px-2 py-1 text-center ${missing ? "border-b-2 border-dashed" : ""}`}>
           <span className="block text-xl" lang="zh-CN">{chosen?.label ?? "…"}</span>
           <span className="mt-1 block min-h-5 text-sm" style={{color:MUTED}}>{chosen?.pinyin ?? ""}</span>
         </span>;
       }) : order.length ? order.map(id => {
         const chunk = prompt.chunks.find(c => c.id === id);
-        return <button key={id} type="button" disabled={result === "correct"} onClick={() => { setOrder(prev => prev.filter(v => v !== id)); setResult(null); }} className={`${tileStyles.tile} border bg-white`} style={{borderColor:CARD_BORDER}} aria-label={`Remove ${chunk?.label}`}>
+        return <button key={id} data-testid={"placed-chunk-"+id} type="button" disabled={result === "correct"} onClick={() => { motion.move("placed-chunk-"+id,"build-chunk-"+id,"undo"); setOrder(prev => prev.filter(v => v !== id)); setResult(null); }} className={`${tileStyles.tile} border bg-white`} style={{borderColor:CARD_BORDER}} aria-label={`Remove ${chunk?.label}`}>
           <span className={tileStyles.text} lang="zh-CN">{chunk?.label}</span>
           <span className="mt-1 block text-sm" style={{color:MUTED}}>{chunk?.pinyin}</span>
         </button>;
@@ -148,7 +165,7 @@ export function BuildSentence({ prompt, options, supported = false, onComplete, 
     <div className={`${tileStyles.bank} mt-4`}>{choices.filter(c => supported || !order.includes(c.id)).map(c => <button key={c.id} type="button" draggable={result !== "correct"} data-testid={`build-chunk-${c.id}`} aria-pressed={supported ? selected === c.id : undefined} onDragStart={e => startWordDrag(e, c.id)} onClick={() => add(c.id)} className={`${tileStyles.tile} border-2 bg-white`} style={{ borderColor: selected === c.id ? GREEN : CARD_BORDER, color: NAVY }}><span className={`${tileStyles.text} font-bold`} lang="zh-CN">{c.label}</span><span className="mt-1 block text-sm" style={{ color: MUTED }}>{c.pinyin}</span>{hint && <span className="mt-1 block text-xs" style={{ color: MUTED }}>{c.meaning}</span>}</button>)}</div>
     {result === "retry" && <Feedback>Use this order: {prompt.chunks.map(c => c.label).join(" → ")}. Start with {prompt.chunks[0].label}{prompt.chunks[0].meaning ? ` (“${prompt.chunks[0].meaning}”)` : ""}, then add {variable.label}{variable.meaning ? ` (“${variable.meaning}”)` : ""}{prompt.chunks[2] ? `, then ${prompt.chunks[2].label}` : ""}. Tap a chunk above to change it.</Feedback>}
     {result === "correct" && <Feedback correct><span className="block text-xl" lang="zh-CN">{prompt.result.hanzi}</span><span className="block">{prompt.result.pinyin}</span>{prompt.result.meaning}</Feedback>}
-    <PrimaryButton mobileSticky className="mt-6" data-testid={result === "correct" ? "lesson-build-continue" : "lesson-build-check"} disabled={supported ? !selected : order.length === 0} onClick={() => { if (result === "correct") { onComplete(); return; } setResult(correct ? "correct" : "retry"); if (correct) { onAnswer?.(supported ? prompt.order : order); say(prompt.result.hanzi, onUnavailable); } else { setHint(true); onMistake(variable.id); } }}>{result === "correct" ? "Continue" : "Check sentence"}</PrimaryButton>
+    <PrimaryButton mobileSticky className="mt-6" data-testid={result === "correct" ? "lesson-build-continue" : "lesson-build-check"} disabled={supported ? !selected : order.length === 0} onClick={() => { if (result === "correct") { onComplete(); return; } setResult(correct ? "correct" : "retry"); if (correct) { motion.cue?.("win"); onAnswer?.(supported ? prompt.order : order); say(prompt.result.hanzi, onUnavailable); } else { setHint(true); onMistake(variable.id); } }}>{result === "correct" ? "Continue" : "Check sentence"}</PrimaryButton>
     {result !== "correct" && <div className="mt-2 flex justify-center gap-3"><TextButton onClick={() => setHint(!hint)}>{hint ? "Hide hint" : "Show a hint"}</TextButton>{order.length > 0 && <TextButton onClick={() => { setOrder(prev => prev.slice(0, -1)); setResult(null); }}><Undo2 size={15} aria-hidden /> Undo</TextButton>}</div>}
     {hint && result !== "correct" && <p className="mt-3 text-center text-sm" style={{ color: MUTED }} lang="zh-CN">{prompt.chunks.map(c => c.label).join(" + ")}</p>}
   </div>;
@@ -159,6 +176,7 @@ export function hasWordBreakdown(words: LessonPhrase[], sentence: LessonPhrase) 
   return words.length > 1 || (words.length === 1 && normalize(words[0].hanzi) !== normalize(sentence.hanzi));
 }
 export function SentenceBreakdown({ words, sentence, onUnavailable }: { words: LessonPhrase[]; sentence: LessonPhrase; onUnavailable: () => void }) {
+  const say=useLessonSpeech();
   const showBreakdown = hasWordBreakdown(words, sentence);
   return <>
         {showBreakdown && <div className="rounded-2xl border px-3 py-5" style={{ borderColor: CARD_BORDER, background: SKY_PALE }}>

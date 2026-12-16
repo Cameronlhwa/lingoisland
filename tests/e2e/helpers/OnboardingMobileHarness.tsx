@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {initialState,updateAnswers, type OnboardingAnswers} from "@/lib/onboarding/personalized/flow";
 import {GoalStep,InterestsStep,LevelStep,AvailabilityStep} from "@/components/Onboarding/personalized/ProfileSteps";
-import {ExperienceStep,UsingPainStep,LearningPainStep,ReviewsStep} from "@/components/Onboarding/personalized/PainSteps";
+import {ExperienceStep,UsingPainStep,TimingStep,LearningPainStep,ReviewsStep} from "@/components/Onboarding/personalized/PainSteps";
 import {VocabRecognitionStep} from "@/components/Onboarding/personalized/VocabRecognitionStep";
 import {PronunciationStep} from "@/components/Onboarding/personalized/PronunciationStep";
 import * as Control from "@/components/Onboarding/personalized/ControlPlanSteps";
@@ -28,7 +28,7 @@ export default function Harness(){
  const [ready,setReady]=useState(false);useEffect(()=>setReady(true),[]);
  const update=(patch:Partial<OnboardingAnswers>)=>setState(current=>updateAnswers(current,patch,new Date()));
  const props:StepProps={state,update,next:()=>setDone(true),back:()=>{},progress:{index:3,total:12},track:()=>{},announce:()=>{}};
- const Components:Record<string,React.ReactNode>={goal:<GoalStep {...props}/>,interests:<InterestsStep {...props}/>,level:<LevelStep {...props}/>,vocab_basic:<VocabRecognitionStep {...props} band="basic"/>,vocab_advanced:<VocabRecognitionStep {...props} band="advanced"/>,experience:<ExperienceStep {...props}/>,using_pain:<UsingPainStep {...props}/>,learning_pain:<LearningPainStep {...props}/>,reviews:<ReviewsStep {...props}/>,pronunciation:<PronunciationStep {...props} ensureSession={async()=>false}/>,availability:<AvailabilityStep {...props}/>,reflect:<Control.ReflectStep {...props}/>,reflect_test:<Mini.ReflectStep {...props}/>,commitment:<Control.CommitmentStep {...props} defaultName="Cameron"/>,commitment_test:<Mini.CommitmentStep {...props} defaultName="Cameron"/>,first_lesson:<FirstLessonStep {...props} ensureSession={async()=>false}/>};
+ const Components:Record<string,React.ReactNode>={goal:<GoalStep {...props}/>,interests:<InterestsStep {...props}/>,level:<LevelStep {...props}/>,vocab_basic:<VocabRecognitionStep {...props} band="basic"/>,vocab_advanced:<VocabRecognitionStep {...props} band="advanced"/>,experience:<ExperienceStep {...props}/>,using_pain:<UsingPainStep {...props}/>,timing:<TimingStep {...props}/>,learning_pain:<LearningPainStep {...props}/>,reviews:<ReviewsStep {...props}/>,pronunciation:<PronunciationStep {...props} ensureSession={async()=>false}/>,availability:<AvailabilityStep {...props}/>,reflect:<Control.ReflectStep {...props}/>,reflect_test:<Mini.ReflectStep {...props}/>,commitment:<Control.CommitmentStep {...props} defaultName="Cameron"/>,commitment_test:<Mini.CommitmentStep {...props} defaultName="Cameron"/>,first_lesson:<FirstLessonStep {...props} ensureSession={async()=>false}/>};
  if(screen==="paywall")return <OnboardingPreview><div data-mobile-ready={ready}><PreviewPaywall state={state}/></div></OnboardingPreview>;
  return <OnboardingPreview><Shell wide={screen.startsWith("reflect")?"xl":screen.startsWith("commitment")||screen==="reviews"}><div data-mobile-ready={ready} data-testid="mobile-review-screen" data-step={screen}>{done?<p data-testid="advanced">Continued</p>:Components[screen]}</div></Shell></OnboardingPreview>;
 }
