@@ -62,7 +62,8 @@ import { parseInsight } from "@/lib/onboarding/personalized/insightTypes";
 import { ExperienceStep, LearningPainStep, ReviewsStep, TimingStep, UsingPainStep } from "./PainSteps";
 import { AvailabilityStep, GoalStep, InterestsStep, LevelStep } from "./ProfileSteps";
 import type { StepProps } from "./stepTypes";
-import { LiveRegion, MUTED, Shell } from "./ui";
+import OnboardingLoading from "./OnboardingLoading";
+import { LiveRegion, Shell } from "./ui";
 import { VocabRecognitionStep } from "./VocabRecognitionStep";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -475,15 +476,7 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
     [goTo, preview],
   );
 
-  if (!state) {
-    return (
-      <Shell>
-        <p className="py-10 text-center text-[15px]" style={{ color: MUTED }} role="status">
-          Loading your plan…
-        </p>
-      </Shell>
-    );
-  }
+  if (!state) return <OnboardingLoading />;
 
   // Keep the very same flight mounted while the screen underneath changes.
   const sendOff = flight && <LetterFlight key="flight" origin={flight} onFinish={land} />;

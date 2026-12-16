@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import OnboardingLoading from "./OnboardingLoading";
 import { useAnalytics } from "@/lib/posthog/client";
 import {
   MINI_LESSON_ONBOARDING_FLAG,
@@ -110,16 +111,7 @@ export function OnboardingExperiment({ children }: { children: ReactNode }) {
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, [posthog]);
-  if (!assignment)
-    return (
-      <div
-        className="flex min-h-screen items-center justify-center"
-        style={{ background: "#fffaf3", color: "#4F6E83" }}
-        role="status"
-      >
-        Loading your plan…
-      </div>
-    );
+  if (!assignment) return <OnboardingLoading />;
   return (
     <ValidFlags.Provider value={assignment}>
         <StartingPointContext.Provider value={assignment.startingPoint}>

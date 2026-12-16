@@ -6,8 +6,16 @@
   ) !important;
   padding: clamp(14px, 3vh, 38px) 16px 50px !important;
 }
-.shell > [aria-hidden] {
-  display: none;
+.loading [role="status"] {
+  /* Skip the text flash on fast navigation without delaying the question. */
+  animation: loadingLabel 180ms 250ms backwards;
+}
+@keyframes loadingLabel {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading [role="status"] { animation: none; }
 }
 .shell main {
   width: min(100%, 714px);
@@ -322,6 +330,7 @@
   .passage[data-passage="reflect"] .vessel {
     width: 134px;
   }
+  .shell.loading,
   .shell:has(.passage) {
     padding: 0 !important;
     background: #fff !important;

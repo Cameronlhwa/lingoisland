@@ -71,3 +71,48 @@ test("late test response cannot switch an already opened control questionnaire",
  await page.getByTestId("goal-work").click();await page.getByTestId("continue").click();
  await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-onboarding-variant","control");
 });
+
+for (const [width, arm] of [[390, "test"], [1280, "control"]] as const) {
+  test(`onboarding opens without flashing the old beach or stretching the card at ${width}px`, async ({page}) => {
+    await page.setViewportSize({ width, height: 844 });
+    await setup(page, arm);
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/onboarding/progress**", async route => {
+      if (route.request().method() === "GET") await waiting;
+      await route.fallback();
+    });
+    await page.addInitScript(() => {
+      const frames: { beach: boolean; width: number }[] = [];
+      Object.assign(window, { onboardingFrames: frames });
+      const sample = () => {
+        const main = document.getElementById("onboarding-main");
+        frames.push({
+          beach: !!document.querySelector(".hsk-onboarding-bg"),
+          width: main?.getBoundingClientRect().width ?? 0,
+        });
+        if (frames.length < 1500) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const progress = page.waitForRequest(r => r.url().includes("/api/onboarding/progress") && r.method() === "GET");
+    await page.goto("/onboarding/journey", { waitUntil: "domcontentloaded" });
+    await progress;
+    try {
+      await expect(page.getByText("Loading your plan…")).toBeVisible();
+      await expect(page.locator(".hsk-onboarding-bg")).toHaveCount(0);
+      if (process.env.ISLAND_REVIEW_DIR) await page.screenshot({path: process.env.ISLAND_REVIEW_DIR + "/loading-" + width + ".png"});
+    } finally { release(); }
+    await expect(page.getByTestId("goal-work")).toBeVisible();
+    await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-onboarding-variant", arm);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const frames = await page.evaluate(() => (window as Window & typeof globalThis & {
+      onboardingFrames: {beach: boolean; width: number}[];
+    }).onboardingFrames);
+    expect(frames.some(frame => frame.beach)).toBe(false);
+    const widths = frames.map(f => f.width).filter(Boolean);
+    expect(widths.length).toBeGreaterThan(0);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(Math.min(width, 714) + 1);
+    if (process.env.ISLAND_REVIEW_DIR) await page.screenshot({path: process.env.ISLAND_REVIEW_DIR + "/ready-" + width + ".png"});
+  });
+}
