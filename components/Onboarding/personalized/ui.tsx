@@ -37,19 +37,21 @@ export function Shell({ children, wide = false, passage=false }: { passage?:bool
       className={`${styles.shell} ${passage?ocean.shell:""} relative flex min-h-[100dvh] flex-col items-center overflow-x-hidden px-3 py-3 sm:px-4 sm:py-10`}
       style={{ fontFamily: FONT_BODY, background: "#fffaf3" }}
     >
-      <div
-        aria-hidden
-        className="hsk-onboarding-bg pointer-events-none fixed inset-0"
-        style={{ backgroundImage: "url(/onboarding/journey-island-v2.webp)", backgroundSize: "cover", backgroundPosition: "center bottom", backgroundRepeat: "no-repeat" }}
-      />
-      <div
-        aria-hidden
-        className={`${styles.backdrop} pointer-events-none fixed inset-0`}
-        style={{
-          background:
-            "radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.22) 45%, transparent 72%)",
-        }}
-      />
+      {!passage && (<>
+        <div
+          aria-hidden
+          className="hsk-onboarding-bg pointer-events-none fixed inset-0"
+          style={{ backgroundImage: "url(/onboarding/journey-island-v2.webp)", backgroundSize: "cover", backgroundPosition: "center bottom", backgroundRepeat: "no-repeat" }}
+        />
+        <div
+          aria-hidden
+          className={`${styles.backdrop} pointer-events-none fixed inset-0`}
+          style={{
+            background:
+              "radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.22) 45%, transparent 72%)",
+          }}
+        />
+      </>)}
       <div className={`${styles.content} relative z-10 flex w-full flex-col items-center`}>
         <div className={`${styles.logo} ${passage?ocean.brand:""} mb-2 sm:mb-6`}>
           <AppLogo />

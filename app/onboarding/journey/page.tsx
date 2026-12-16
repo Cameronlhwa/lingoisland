@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import AppPageLoading from "@/components/app/AppPageLoading";
+import OnboardingLoading from "@/components/Onboarding/personalized/OnboardingLoading";
 import type { Metadata } from "next";
 import PersonalizedOnboardingFlow from "@/components/Onboarding/personalized/PersonalizedOnboardingFlow";
 
@@ -21,7 +21,7 @@ export default function OnboardingJourneyPage({ searchParams = {} }: { searchPar
   if (usesLegacyFlow(searchParams)) redirect("/onboarding/journey");
   return (
     <Suspense
-      fallback={<AppPageLoading label="Getting ready…" className="lingo-body bg-[#fffaf3]" />}
+      fallback={<OnboardingLoading />}
     >
       <PersonalizedOnboardingFlow mode="public" />
     </Suspense>
