@@ -1,4 +1,8 @@
 "use client";
+import {useAnalytics} from "@/lib/posthog/client";
+import {useStartingPointVariant,useIsOnboardingPreview} from "./OnboardingExperiment";
+import {SKIP_STARTING_POINT_FLAG} from "@/lib/onboarding/personalized/experiment";
+import {startingPointVariant,lessonWithoutStartingPoint} from "@/lib/onboarding/personalized/firstLesson/startingPoint";
 import { stopTextToSpeech } from "@/lib/utils/tts";
 import { LessonRecap } from "./firstLesson/LessonRecap";
 import {LessonIntroImage} from "./firstLesson/LessonIntroImage";
@@ -66,7 +70,8 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   });
   const progressRef = useRef(progress);
   const phase = progress.phase;
-  const staged = Boolean(lesson.curriculum?.blocks?.length);
+  const shortCourse=lesson.id.startsWith("short-v1-");
+  const staged = shortCourse || Boolean(lesson.curriculum?.blocks?.length);
   const compactCompletion = lesson.id.startsWith("likes-") || staged;
   const chatting = phase === "chat" || phase === "discussion" || phase === "follow_up";
   const activeChat = phase === "follow_up" ? lesson.curriculum?.followUp ?? lesson.chat : phase === "discussion" ? lesson.curriculum?.discussion ?? lesson.chat : lesson.chat;
@@ -101,7 +106,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
   const beginnerRounds = !lesson.curriculum && lesson.template?.tier === 1 && teaching.length >= 2;
   const roundPairs = lesson.match.filter(p => teaching.slice(Math.max(0, teachingIndex - 2), teachingIndex + 1).some(w => w.id === p.id));
   const phases = PHASES.filter(p => {
-    if (lesson.curriculum) return ["intro", ...(lesson.curriculum.blocks ? [] : ["vocabulary"]), "frame", ...(lesson.curriculum.pronunciation === false ? [] : ["baseline"]), ...(lesson.curriculum.blocks ? [] : ["prepare"]), "chat", ...(lesson.curriculum.followUp ? ["follow_up"] : []), ...(lesson.curriculum.afterChat ? ["short_question"] : []), ...(lesson.curriculum.discussion ? ["discussion"] : []), ...(lesson.curriculum.blocks ? [] : ["note"]), "complete"].includes(p);
+    if (lesson.curriculum) return ["intro", ...(staged && !shortCourse ? [] : ["vocabulary"]), "frame", ...(lesson.curriculum.pronunciation === false ? [] : ["baseline"]), ...(staged ? [] : ["prepare"]), "chat", ...(lesson.curriculum.followUp ? ["follow_up"] : []), ...(lesson.curriculum.afterChat ? ["short_question"] : []), ...(lesson.curriculum.discussion ? ["discussion"] : []), ...(staged ? [] : ["note"]), "complete"].includes(p);
     if (["follow_up", "short_question", "discussion", "note", "vocabulary"].includes(p)) return false;
     if (["beginner_match", "beginner_recall"].includes(p)) return beginnerRounds;
     if (beginnerRounds && ["recognize", "meaning", "listen"].includes(p)) return false;
@@ -127,14 +132,24 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     }
     if (lesson.template && phase === "frame" && teaching.length<=1) xpKey = "meaning";
     setStatus(""); setSilent(false); setChoice(null); setChatError(false); save({ ...patch, phase }, xpKey);
-    track(ONBOARDING_EVENTS.firstLessonPhase, { lesson_id: lesson.id, phase });
   };
   const mistake = (id: string) => save({ mistakes: Array.from(new Set([...(progressRef.current.mistakes ?? []), id])) });
   useEffect(() => {
     if (init.current) return; init.current = true;
     update({ firstLesson: progressRef.current });
-    track(ONBOARDING_EVENTS.firstLessonStarted, { lesson_id: lesson.id });
+    if (!progressRef.current.completedAt) track(ONBOARDING_EVENTS.firstLessonStarted, { lesson_id: lesson.id, resumed: phase !== "intro" });
   }, [lesson.id, track, update]);
+  const lastTrackedPhase = useRef<LessonPhase | null>(null);
+  useEffect(() => {
+    if (lastTrackedPhase.current === phase) return;
+    const previous = lastTrackedPhase.current;
+    lastTrackedPhase.current = phase;
+    track(ONBOARDING_EVENTS.firstLessonPhase, {
+      lesson_id: lesson.id, phase, previous_phase: previous,
+      entry_reason: previous ? "transition" : progress.completedAt ? "completed_resume" : phase === "intro" ? "initial" : "resume",
+      lesson_path: staged ? "staged" : lesson.curriculum ? "curriculum" : "template",
+    });
+  }, [phase, lesson.id, staged, lesson.curriculum, progress.completedAt, track]);
   useEffect(() => { heading.current?.scrollIntoView({ block: "nearest", behavior: "instant" }); }, [progress.phase]);
   useEffect(() => {
     alive.current = true;
@@ -146,6 +161,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     };
   }, []);
   const finish = () => {
+    if (progressRef.current.completedAt) { save({ phase: "complete" }); return; }
     if (staged && !progressRef.current.selectedDrinkId) { go("chat"); return; }
     if (lesson.curriculum?.followUp && !progressRef.current.followUpReplyId) { go("follow_up"); return; }
     if (lesson.curriculum?.afterChat && !progressRef.current.shortQuestionComplete) { go("short_question"); return; }
@@ -258,7 +274,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     subtitle = afterChatStep.kind === "teach" && !afterChatStep.card.showExplanation ? afterChatStep.card.explanation : undefined;
   }
   if (phase === "follow_up") { title = staged ? "Keep the conversation going." : "Now it’s your turn to ask."; subtitle = staged ? "Use the second pattern to answer Huahua’s follow-up." : "Ask Huahua what they like."; }
-  if (phase === "complete" && compactCompletion) { title = "You did it!"; subtitle = staged ? "You used both patterns in a conversation." : "You shared a like and asked a question."; }
+  if (phase === "complete" && compactCompletion) { title = "You did it!"; subtitle = shortCourse ? lesson.completionLine : staged ? "You used both patterns in a conversation." : "You shared a like and asked a question."; }
   if (beginnerRounds && phase === "teach_first") {
     title = "Learn one word at a time.";
     subtitle = "Read the meaning and play the audio. You’ll practise after every two new words.";
@@ -315,8 +331,8 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
         <LessonIntroImage goal={answers.goal.primary}/>
         <p className="my-4 text-sm sm:hidden" style={{color:NAVY}}>Learn useful words, build a sentence, then try it with Huahua.</p>
         <ul className="my-5 hidden space-y-3 text-sm sm:block" style={{ color: NAVY }}>{[lesson.template?.tier && lesson.template.tier >= 4 ? "Learn a useful way to express yourself" : lesson.route === "work" ? "Expand your work vocabulary" : lesson.route === "travel" ? "Build vocabulary for your next trip" : "Find words to connect with others", "Turn new words into a sentence you can use", "Put it into practice with Huahua, your personalized Mandarin companion"].map(text => <li key={text} className="flex items-center gap-2"><Check size={17} style={{ color: GREEN }} aria-hidden />{text}</li>)}</ul>
-        <p data-testid="lesson-learning-budget" className="text-center text-xs" style={{ color: MUTED }}>{progress.coursePlacement ? (lesson.match.some(w=>!progress.vocabularyKnownIds?.includes(w.id)) ? `${lesson.match.filter(w=>!progress.vocabularyKnownIds?.includes(w.id)).length} new words and expressions · ${staged ? "Two useful patterns" : "One useful grammar family"}` : staged ? "Familiar words · Two useful patterns to practise" : "Familiar words · One useful pattern to practise") : "About 5–8 minutes · Extra practice is optional"}</p>
-        <PrimaryButton className="mt-6" mobileSticky data-testid="lesson-start" onClick={() => go(staged ? "frame" : lesson.curriculum ? "vocabulary" : "teach_first", {}, staged ? "meaning" : undefined)}>Let’s learn</PrimaryButton>
+        <p data-testid="lesson-learning-budget" className="text-center text-xs" style={{ color: MUTED }}>{shortCourse ? "Learn the words · One pattern · One short conversation" : progress.coursePlacement ? (lesson.match.some(w=>!progress.vocabularyKnownIds?.includes(w.id)) ? `${lesson.match.filter(w=>!progress.vocabularyKnownIds?.includes(w.id)).length} new words and expressions · ${staged ? "Two useful patterns" : "One useful grammar family"}` : staged ? "Familiar words · Two useful patterns to practise" : "Familiar words · One useful pattern to practise") : "About 5–8 minutes · Extra practice is optional"}</p>
+        <PrimaryButton className="mt-6" mobileSticky data-testid="lesson-start" onClick={() => go(staged && !shortCourse ? "frame" : lesson.curriculum ? "vocabulary" : "teach_first", {}, staged ? "meaning" : undefined)}>Let’s learn</PrimaryButton>
         {!lesson.curriculum && <TextButton className="mt-2" data-testid="lesson-already-know" onClick={switchLesson}>{progress.usedAlternative || (!alternative && !onAlternative) ? "Practice this in context" : "I already know this"}</TextButton>}
       </>}
       {(phase === "teach_first" || phase === "teach_second") && <>
@@ -361,7 +377,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       {phase === "transfer" && <BuildSentence prompt={lesson.transferBuild} supported options={lesson.match} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("baseline", {}, "build")} />}
       {phase === "prepare" && <PrepareMessage lesson={lesson} onMistake={mistake} onUnavailable={failAudio} onContinue={()=>{setChoice(null);go("chat");say(lesson.chat.huahua.hanzi,failAudio);}}/>}
       {chatting && <div data-testid="lesson-chat" className={chatStyles.chat}>
-        {staged && <p className="mb-3 text-sm font-semibold" style={{color:GREEN}} data-testid="chat-message-count">Message {phase === "follow_up" ? 2 : 1} of 2</p>}
+        {staged && !shortCourse && <p className="mb-3 text-sm font-semibold" style={{color:GREEN}} data-testid="chat-message-count">Message {phase === "follow_up" ? 2 : 1} of 2</p>}
         {staged && phase === "follow_up" && progress.selectedDrinkId && <div className="mb-4" data-testid="chat-first-message"><Bubble mine phrase={lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId)!}/></div>}
         {lesson.template && <ChatSituation mission={activeChat.mission} fallback={phase === "discussion" ? "Acknowledge Huahua’s concern and explain a balanced response." : lesson.template.scene}/>}
         {phase === "discussion" && <div className="mb-3 rounded-xl px-3 py-2" style={{background:SKY_PALE}}><p className="text-xs font-bold" style={{color:MUTED}}>Your first point</p><p className="mt-1 text-sm" lang="zh-CN">{(lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.chat.choices[1]).hanzi}</p></div>}
@@ -419,7 +435,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
           <p className="mb-5 flex items-center justify-center gap-2 text-base font-bold" style={{color:GREEN}}><Check size={22} aria-hidden/>Mission complete · {xp} XP</p>
           <div className="grid gap-3">
             {[
-              {label:staged ? "You used the first pattern" : "You shared a like", phrase:lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.targets[0]},
+              {label:shortCourse ? lesson.completionLine : staged ? "You used the first pattern" : "You shared a like", phrase:lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.targets[0]},
               ...(lesson.curriculum?.followUp ? [{label:staged ? "You used the second pattern" : "You asked a question", phrase:lesson.curriculum.followUp.choices.find(p=>p.id===progress.followUpReplyId) ?? lesson.curriculum.followUp.choices[0]}] : []),
             ].map(({label,phrase},index)=><div key={label} data-testid={index===1?"lesson-follow-up-recap":"lesson-like-recap"} className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{background:"#EFF7F2",color:NAVY}}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{background:"#DDEFE3",color:GREEN}}><Check size={20} aria-hidden/></span>
@@ -488,8 +504,28 @@ function TemplateFirstLessonStep(props: StepProps & { ensureSession: () => Promi
 /** Placement confirms prerequisites before a bounded, authored course begins. */
 export function FirstLessonStep(props: StepProps & { ensureSession: () => Promise<boolean> }) {
  const tier=updatedLessonLevel(props.state.answers);
+ const assigned=useStartingPointVariant(),preview=useIsOnboardingPreview(),{captureEvent}=useAnalytics();
+ const variant=startingPointVariant(props.state.answers,assigned);
+ const exposed=useRef(false);
+ useEffect(()=>{
+  if(!tier)return;
+  // Resumed lessons that predate this experiment are not new exposures.
+  if(props.state.answers.firstLesson.lessonId&&props.state.answers.firstLesson.startingPointVariant===undefined)return;
+  if(variant==="control"&&props.state.answers.firstLesson.startingPointVariant===undefined)props.update({firstLesson:{...props.state.answers.firstLesson,startingPointVariant:variant}});
+  if(!preview&&!exposed.current){exposed.current=true;captureEvent("$experiment_exposure",{"$feature_flag":SKIP_STARTING_POINT_FLAG,"$feature_flag_response":variant});}
+ },[tier,variant,preview,captureEvent,props.state.answers.firstLesson,props.update]);
  if(!tier)return <TemplateFirstLessonStep {...props}/>;
+ if(variant==="test")return <DirectFirstLesson {...props} tier={tier}/>;
  return <CoursePlacementGate key={`${tier}:${props.state.answers.goal.primary}:${props.state.answers.firstLevelVariant??"control"}`} answers={props.state.answers} tier={tier} onBack={props.back} onSave={firstLesson=>props.update({firstLesson})}>
   {lesson=><LessonPlayer key={lesson.id} {...props} lessonOverride={lesson}/>}
  </CoursePlacementGate>;
+}
+
+/** Test arm uses the already-selected level; no second vocabulary check or grammar probe. */
+function DirectFirstLesson(props:StepProps & {ensureSession:()=>Promise<boolean>;tier:import("@/lib/onboarding/personalized/firstLesson/budgetCourseContent").CourseTier}) {
+ const {lesson,progress}=lessonWithoutStartingPoint(props.state.answers,props.tier);
+ const ready=props.state.answers.firstLesson.version===2&&props.state.answers.firstLesson.lessonId===lesson.id;
+ useEffect(()=>{if(!ready)props.update({firstLesson:progress});},[ready,props.update,lesson.id]);
+ if(!ready)return <p role="status">Opening your first lesson…</p>;
+ return <LessonPlayer key={lesson.id} {...props} lessonOverride={lesson}/>;
 }

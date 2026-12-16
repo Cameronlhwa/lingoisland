@@ -111,7 +111,25 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
   }, [navReady, step]);
 
   const track = useCallback(
-    (event: OnboardingEventName, properties?: Record<string, unknown>) => {if (!preview) trackOnboarding(captureEvent, event, { ...properties, onboarding_variant: variant, "$feature/mini-lesson-onboarding": variant, first_level_variant: stateRef.current?.answers.firstLevelVariant ?? assignedFirstLevel, "$feature/drag-and-drop-for-higher-levels":stateRef.current?.answers.dragReplyVariant??assignedDragReply, drag_reply_variant:stateRef.current?.answers.dragReplyVariant??assignedDragReply, "$feature/first-level-test": stateRef.current?.answers.firstLevelVariant ?? assignedFirstLevel });},
+    (event: OnboardingEventName, properties?: Record<string, unknown>) => {
+      if (preview) return;
+      const answers = stateRef.current?.answers;
+      const firstLevel = answers?.firstLevelVariant ?? assignedFirstLevel;
+      const dragReply = answers?.dragReplyVariant ?? assignedDragReply;
+      trackOnboarding(captureEvent, event, {
+        step: stepRef.current,
+        applicable_steps: answers ? stepsFor(answers) : undefined,
+        ...properties,
+        onboarding_variant: variant,
+        "$feature/mini-lesson-onboarding": variant,
+        starting_point_variant: answers?.firstLesson.startingPointVariant ?? "control",
+        "$feature/onboarding-skip-starting-point": answers?.firstLesson.startingPointVariant ?? "control",
+        first_level_variant: firstLevel,
+        "$feature/first-level-test": firstLevel,
+        drag_reply_variant: dragReply,
+        "$feature/drag-and-drop-for-higher-levels": dragReply,
+      });
+    },
     [captureEvent, variant, preview, assignedFirstLevel, assignedDragReply],
   );
 
@@ -258,9 +276,12 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
     track(ONBOARDING_EVENTS.firstLevelAssigned);
     captureEvent("$feature_flag_called", {"$feature_flag":"first-level-test", "$feature_flag_response":state.answers.firstLevelVariant??"control"});
   }, [preview, state, step, captureEvent, track]);
+  const lastViewedStep = useRef<StepId | null>(null);
   useEffect(() => {
-    if (!loaded) return;
-    track(ONBOARDING_EVENTS.stepViewed, { step });
+    if (!loaded || lastViewedStep.current === step) return;
+    lastViewedStep.current = step;
+    const applicable = stateRef.current ? stepsFor(stateRef.current.answers, preview) : [];
+    track(ONBOARDING_EVENTS.stepViewed, { step, step_index: applicable.indexOf(step), step_count: applicable.length });
     window.scrollTo({ top: 0 });
   }, [loaded, step, track]);
 
@@ -325,9 +346,10 @@ function PersonalizedOnboardingContent({ mode, preview = false }: { mode: FlowMo
       const steps = stepsFor(updated.answers, preview);
       const ahead = steps.slice(steps.indexOf(from) + 1);
       const target = ahead.find((candidate) => !isStepComplete(candidate, updated)) ?? nextStep(from, updated.answers, preview) ?? "paywall";
+      track(ONBOARDING_EVENTS.stepCompleted, { step: from });
       goTo(target, updated);
     },
-    [goTo, preview],
+    [goTo, preview, track],
   );
 
   const back = useCallback(() => {

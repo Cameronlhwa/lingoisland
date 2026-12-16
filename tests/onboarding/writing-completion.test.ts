@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import {writingCompletion} from "../../lib/onboarding/personalized/firstLesson/writing";
 import {makeBudgetCourse} from "../../lib/onboarding/personalized/firstLesson/budgetCourseContent";
 import {GOALS} from "../../lib/onboarding/personalized/goals";
-test("level 4 comparison tasks have a supplied sentence frame with a valid complete example",()=>{
+test("level 4 comparisons use a short complete reply without an unnecessary prefix",()=>{
  for(const goal of GOALS)for(const variant of [0,1]){
   const task=makeBudgetCourse(4,goal.key,variant).curriculum!.blocks![1].practice;
   assert.equal(task.kind,"writing");if(task.kind!=="writing")continue;
-  assert.deepEqual(task.completion,{prefix:"我觉得",suffix:"。"});
-  assert.ok(task.sample.hanzi.startsWith(task.completion!.prefix));
-  assert.ok(task.sample.hanzi.endsWith(task.completion!.suffix));
+  assert.equal(task.completion,undefined);
+  assert.ok((task.sample.hanzi.match(/[一-鿿]/g)??[]).length<=15);
+  assert.ok(task.sample.hanzi.endsWith("。"));
  }
 });
 test("free writing and other prompt formats keep their existing answer box",()=>{

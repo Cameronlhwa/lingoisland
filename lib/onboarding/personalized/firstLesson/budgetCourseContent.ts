@@ -1,3 +1,4 @@
+import { compoundOnboardingParts } from "./sentenceCompounds";
 import { stagedBudgetLesson } from "./stagedLessons";
 import { likesFirstLesson } from "./likesFirstLesson";
 import { placementSentenceProbes } from "./placementSentenceProbes";
@@ -120,7 +121,7 @@ export function makeBudgetCourse(tier: CourseTier, goal: GoalKey, variant = 0, p
   const hanzi=pieces.map(w=>w.hanzi).join("")+punctuation;
   return word(hanzi,meaning);
  };
- const build=(pieces:LessonPhrase[],meaning:string):BuildPrompt=>{const chunks=pieces.map((w,i)=>({id:`part-${i}`,label:w.hanzi,pinyin:w.pinyin,meaning:w.meaning}));return {prompt:meaning,chunks,order:chunks.map(w=>w.id),result:phrase(pieces,meaning)};};
+ const build=(pieces:LessonPhrase[],meaning:string):BuildPrompt=>{const chunks=compoundOnboardingParts(pieces.map(w=>w.hanzi)).map((label,i)=>({id:`part-${i}`,label,pinyin:pinyin(label),meaning:pieces.filter(w=>label.includes(w.hanzi)).map(w=>w.meaning).join(" · ")}));return {prompt:meaning,chunks,order:chunks.map(w=>w.id),result:phrase(pieces,meaning)};};
  const choice=(prompt:string,correct:LessonPhrase,wrong:LessonPhrase,explanation:string):Extract<CurriculumPractice,{kind:"choice"}>=>({kind:"choice",prompt,choices: [correct,wrong].sort((a,b)=>a.id.localeCompare(b.id,"zh")),correct:correct.id,explanation});
  let first:BuildPrompt, second:BuildPrompt, question:LessonPhrase, right:LessonPhrase, wrong:LessonPhrase, explanation:string, takeaway:string, checks:Extract<CurriculumPractice,{kind:"choice"}>[], mission:string;
  if(tier===1){

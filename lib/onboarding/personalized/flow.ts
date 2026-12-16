@@ -558,6 +558,7 @@ export function parseFirstLesson(raw: unknown): FirstLessonProgress {
     : [];
   const uniqueXp = LESSON_XP_KEYS.filter((key) => xpAwarded.includes(key));
   return {
+    startingPointVariant: value.startingPointVariant === "test" || value.startingPointVariant === "control" ? value.startingPointVariant : undefined,
     coursePlacement: parseCoursePlacement(value.coursePlacement),
     templatePlan: parseTemplatePlan(value.templatePlan),
     writingResponses: Object.fromEntries(Object.entries(obj(value.writingResponses)).filter(([k,v])=>/^[a-z0-9:-]{1,100}$/.test(k)&&typeof v==="string").slice(0,40).map(([k,v])=>[k,(v as string).slice(0,600)])),

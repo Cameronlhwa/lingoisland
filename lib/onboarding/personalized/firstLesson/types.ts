@@ -109,6 +109,7 @@ export type SpeakingAttempt = {
 };
 
 export type FirstLessonProgress = {
+  startingPointVariant?: "control" | "test";
   coursePlacement?: import("./coursePlacement").CoursePlacement;
   templatePlan?: TemplatePlan | null;
   teachingIndex?: number;

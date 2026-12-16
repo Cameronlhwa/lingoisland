@@ -287,3 +287,38 @@ for(const tier of [4,5,6] as CourseTier[])test(`drag reply test level ${tier}: r
  await page.reload();await expect(page.getByTestId("lesson-complete")).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for(const tier of [4,5,6] as const)test(`level ${tier}: compound drag replies support tapping, dragging, alternate ideas and reload`,async({page})=>{
+ test.setTimeout(90000);
+ await page.setViewportSize({width:390,height:844});
+ const lesson=await setup(page,tier,"control",[],false,"test");
+ const steps=grammarSteps(lesson.curriculum!);
+ const step=steps.find(s=>s.kind!=="teach"&&s.practice.kind==="writing")!;
+ await page.addInitScript(({key,id})=>{
+  if(localStorage.getItem("compound-test-seeded"))return;
+  localStorage.setItem("compound-test-seeded","1");
+  const state=JSON.parse(localStorage.getItem(key)!);
+  state.answers.firstLesson.phase="frame";
+  state.answers.firstLesson.grammarStepId=id;
+  state.answers.firstLesson.writingResponses={[`${id}:warmup`]:"ready"};
+  localStorage.setItem(key,JSON.stringify(state));
+ },{key:LOCAL_STORAGE_KEY,id:step.id});
+ await page.reload();
+ const reply=page.getByTestId("drag-reply");await expect(reply).toBeVisible();
+ const count=await reply.locator('[data-testid^="drag-reply-word-"]').count();
+ expect(count).toBeGreaterThanOrEqual(2);expect(count).toBeLessThanOrEqual(5);
+ if(tier===5){
+  await expect(page.getByTestId("drag-reply-word-0")).toHaveText("除了春节以外");
+  await expect(page.getByTestId("drag-reply-word-1")).toHaveText("我还");
+  await reply.getByRole("button",{name:"Swap the two ideas",exact:true}).click();
+  await expect(page.getByTestId("drag-reply-word-0")).toHaveText("除了中秋节以外");
+ }
+ await page.getByTestId("drag-reply-word-0").dragTo(page.getByTestId("drag-reply-answer"));
+ await page.reload();await expect(page.getByTestId("drag-reply-selected-0")).toBeVisible();
+ if(tier===5)await expect(page.getByTestId("drag-reply-selected-0")).toHaveText("除了中秋节以外");
+ for(let i=1;i<count;i++)await page.getByTestId(`drag-reply-word-${i}`).click();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ if(tier===5)await page.screenshot({path:"/tmp/onboarding_compound_phrases_mobile.png",fullPage:true});
+ await page.getByTestId("drag-reply-check").click();
+ await expect(page.getByTestId("drag-reply-check")).toHaveText("Continue");
+});

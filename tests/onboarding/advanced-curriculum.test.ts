@@ -48,7 +48,7 @@ for (const tier of [3,4,5,6] as const) test(`level ${tier}: all topics and varia
    }
    if(task.kind==="writing")assert.equal(reviewWriting(task,task.sample.hanzi).status,"correct",`${lesson.id}: ${task.prompt}`);
    const sentence=task.kind==="writing"?task.sample.hanzi:task.kind==="build"?task.build.result.hanzi:"";
-   for(const word of block.words)assert.ok(sentence.includes(word.hanzi),`${lesson.id}: ${word.hanzi} must be applied immediately`);
+   for(const word of block.words)assert.ok((sentence+(task.kind==="writing"?task.dragAlternatives?.map(p=>p.hanzi).join("")??"":"")).includes(word.hanzi),`${lesson.id}: ${word.hanzi} must be applied immediately`);
   }
   const turns=[lesson.chat,c.followUp!];
   for(const turn of turns){
