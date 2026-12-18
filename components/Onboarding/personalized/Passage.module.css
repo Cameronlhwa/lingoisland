@@ -1,10 +1,6 @@
 .shell {
-  background: radial-gradient(
-    ellipse at 50% 10%,
-    #fffcf4 18%,
-    #f5efde 100%
-  ) !important;
-  padding: clamp(14px, 3vh, 38px) 16px 50px !important;
+  background: white !important;
+  padding: 0 !important;
 }
 .loading [role="status"] {
   /* Skip the text flash on fast navigation without delaying the question. */
@@ -18,17 +14,12 @@
   .loading [role="status"] { animation: none; }
 }
 .shell main {
-  width: min(100%, 714px);
+  width: 100%;
+  min-height: 100dvh;
   max-width: none;
   padding: 0;
-  transition: width 0.52s cubic-bezier(0.25, 0.8, 0.25, 1);
-  box-shadow:
-    0 16px 60px #59371912,
-    0 1px 4px #5a350b0d !important;
-  border-radius: 30px;
-}
-.shell main:has([data-passage="reflect"]) {
-  width: min(100%, 948px);
+  box-shadow: none !important;
+  border-radius: 0;
 }
 .shell .brand {
   margin: 0 0 16px;
@@ -41,7 +32,7 @@
   height: clamp(155px, 22vh, 210px);
   position: relative;
   overflow: hidden;
-  border-radius: 30px 30px 0 0;
+  border-radius: 0;
   isolation: isolate;
   background: #75c8ec;
   transition: height 0.65s ease;
@@ -49,11 +40,9 @@
 .sea {
   position: absolute;
   inset: 0;
-  width: 135%;
-  background:
-    linear-gradient(#14649225, transparent 42%),
-    url("/onboarding/motion-studies/lagoon.webp") center 66% / cover no-repeat;
-  transform: translateX(calc(-25% * var(--travel)));
+  width: 106%;
+  background: url("/onboarding/bay.svg") center / max(100%, 880px) 100% no-repeat;
+  transform: translateX(calc(-5% * var(--travel)));
   transition: transform 900ms cubic-bezier(0.22, 0.7, 0.24, 1);
 }
 .toolbar {
@@ -822,4 +811,71 @@
   .greeting {width:58%;right:4%;padding:10px 12px}
   .greeting span {font-size:13px}
   .passage[data-greeting=true] .vessel{width:49%;left:-1%}
+}
+
+@media (min-width: 768px) {
+  .shell .brand {
+    position: absolute;
+    top: 15px;
+    left: max(3vw, (100vw - 1440px) / 2);
+    z-index: 4;
+    margin: 0;
+  }
+  .shell .brand img { height: 40px !important; }
+  .bay { box-sizing: content-box; padding-top: 70px; background: white; height: clamp(146px, 19vh, 214px); }
+  .sea { top: 70px; }
+  .shell .bay .toolbar {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 70px;
+    margin: auto;
+    padding: 0 0 0 146px;
+    width: min(94%, 1440px);
+    gap: 18px;
+  }
+  .toolbar button, .index { box-shadow: none; background: #f0f7f4; color: #21594e; }
+  .toolbar button:hover { background: #dcefe7; }
+  .track { background: #e3efea; box-shadow: none; }
+  .track i { background: linear-gradient(90deg,#16765d,#36ad87); }
+  .paper { max-width: 714px; margin-inline: auto; }
+  .passage[data-passage="reflect"] .paper { max-width: 948px; }
+  .passage[data-passage="first_lesson"] .bay { height: clamp(118px, 16vh, 184px); }
+  .passage[data-passage="first_lesson"] .paper { padding-top: 10px; }
+  .bay .vessel { bottom: 8%; width: clamp(170px, 22vh, 242px); }
+  .bay .vessel, .passage[data-passage="first_lesson"] .vessel { left: calc(14% + var(--travel) * 61%); }
+}
+@media (max-width: 767px) {
+  .sea { background-position: 83% center; }
+}
+.paper [data-step="goal"] :global(#onboarding-step-title) { text-align: center; letter-spacing: -.03em; }
+.paper [data-step="goal"] :global(#onboarding-step-title) + p { text-align: center; }
+.paper [data-step="goal"] [role="group"] { gap: 13px; }
+.paper [data-step="goal"] button[aria-pressed] {
+  border-color: #dce7e4 !important;
+  box-shadow: 0 3px 0 #e9f0ed;
+  padding: 17px 14px;
+  gap: 12px;
+}
+.paper [data-step="goal"] button[aria-pressed="true"] {
+  border-color: #218367 !important;
+  box-shadow: inset 0 0 0 1px #218367, 0 3px 0 #cde8dd !important;
+  background: #f0fbf6 !important;
+}
+.paper [data-step="goal"] button[aria-pressed] > span:first-child {
+  order: 3;
+  width: 19px;
+  height: 19px;
+  border-color: #bed6cd !important;
+}
+.paper [data-step="goal"] button[aria-pressed="true"] > span:first-child { border-color: transparent !important; }
+@media (hover:hover) {
+  .paper [data-step="goal"] button[aria-pressed="false"]:hover {
+    background: #f8fcfa !important;
+    border-color: #87bfae !important;
+  }
+}
+.paper [data-step="goal"] button:disabled { opacity: 1; background: #deebe5 !important; color: #537368 !important; box-shadow: none !important; }
+@media (max-width: 639px) {
+  .shell .paper [data-step="goal"] button[aria-pressed] { padding: 8px 14px; }
+  .shell .paper [data-step="goal"] [role="group"] { gap: 9px; }
 }
