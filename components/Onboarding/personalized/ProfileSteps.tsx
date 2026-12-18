@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X, BriefcaseBusiness, GraduationCap, Heart, Plane, Coffee, Compass } from "lucide-react";
 import { ONBOARDING_EVENTS } from "@/lib/onboarding/personalized/analytics";
 import {
   CUSTOM_TEXT_MAX,
@@ -37,6 +37,22 @@ const INPUT =
   "w-full min-h-[48px] rounded-xl border bg-white px-4 py-3 text-[15px] focus:outline-none focus-visible:ring-2";
 
 const GOAL_LIMIT_MESSAGE = "Pick up to two reasons.";
+
+const goalArt = {
+  work: [BriefcaseBusiness, "#2872ae", "#e5f2ff"],
+  school: [GraduationCap, "#7554b7", "#f1ebff"],
+  heritage: [Heart, "#cc5260", "#ffe9ec"],
+  travel: [Plane, "#098377", "#dff7f1"],
+  everyday: [Coffee, "#ae621b", "#fff0d8"],
+  other: [Compass, "#47794a", "#eaf5df"],
+} as const;
+
+function GoalIcon({goal}: {goal: GoalKey}) {
+  const [Icon, color, background] = goalArt[goal];
+  return <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-11 sm:w-11 sm:rounded-2xl" style={{color, background}}>
+    <Icon size={23} strokeWidth={1.9} />
+  </span>;
+}
 
 export function GoalStep({ state, update, next, back, progress, track }: StepProps) {
   const { primary, secondary, otherText } = state.answers.goal;
@@ -81,7 +97,7 @@ export function GoalStep({ state, update, next, back, progress, track }: StepPro
   return (
     <StepFrame
       title="Why do you want to learn Mandarin?"
-      subtitle="Pick up to two."
+      subtitle="Choose up to two goals for your plan."
       progress={progress}
       onBack={back}
     >
@@ -93,6 +109,7 @@ export function GoalStep({ state, update, next, back, progress, track }: StepPro
             testId={`goal-${goal.key}`}
             selected={selected(goal.key)}
             onSelect={() => toggle(goal.key)}
+            icon={<GoalIcon goal={goal.key} />}
             title={goal.label}
             description={<span className="hidden sm:block">{goal.description}</span>}
           />

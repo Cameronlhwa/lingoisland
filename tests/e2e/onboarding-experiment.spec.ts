@@ -112,7 +112,10 @@ for (const [width, arm] of [[390, "test"], [1280, "control"]] as const) {
     expect(frames.some(frame => frame.beach)).toBe(false);
     const widths = frames.map(f => f.width).filter(Boolean);
     expect(widths.length).toBeGreaterThan(0);
-    expect(Math.max(...widths)).toBeLessThanOrEqual(Math.min(width, 714) + 1);
+    expect(widths.every(value => Math.abs(value - width) <= 1)).toBe(true);
+    const question = await page.getByTestId("onboarding-step").boundingBox();
+    expect(question!.width).toBeLessThanOrEqual(630);
+    expect(question!.x + question!.width / 2).toBeCloseTo(width / 2, 0);
     if (process.env.ISLAND_REVIEW_DIR) await page.screenshot({path: process.env.ISLAND_REVIEW_DIR + "/ready-" + width + ".png"});
   });
 }
