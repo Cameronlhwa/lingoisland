@@ -19,6 +19,7 @@ import {
 } from "@/lib/pronunciation/encouragement";
 import { primaryGuide } from "@/lib/pronunciation/soundGuides";
 import type { ScoreResult } from "@/components/app/Pronunciation/RecordButton";
+import { playOnboardingTextToSpeech } from "@/lib/onboarding/personalized/audio";
 import SpeakerButton from "@/components/app/SpeakerButton";
 import {
   pickIsolateFocus,
@@ -36,6 +37,7 @@ export default function PronunciationFeedback({
   forcedSyllable,
   mode = "word",
   layout = "default",
+  onboarding = false,
   disabled = false,
 }: {
   result: ScoreResult;
@@ -47,6 +49,7 @@ export default function PronunciationFeedback({
   forcedSyllable?: IsolateTarget | { hanzi: string; pinyin: string | null; targetTone: number | null } | null;
   mode?: "word" | "sentence" | "isolate";
   layout?: "default" | "lesson";
+  onboarding?: boolean;
   disabled?: boolean;
 }) {
   const pathname=usePathname();const search=useSearchParams();
@@ -64,9 +67,13 @@ export default function PronunciationFeedback({
     const feedback = feedbackRef.current;
     const rect = feedback?.getBoundingClientRect();
     if (feedback && rect && rect.bottom > innerHeight - 96) {
-      feedback.scrollIntoView({ block: "end", behavior: "instant" });
+      const smooth = isLesson && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      feedback.scrollIntoView({
+        block: isLesson && rect.height > innerHeight - 96 ? "start" : "end",
+        behavior: smooth ? "smooth" : "instant",
+      });
     }
-  }, [result.attemptId, result.newlyScored]);
+  }, [isLesson, result.attemptId, result.newlyScored]);
   const [soundEnabled, setSoundEnabled] = useState(true);
   useEffect(() => { setSoundEnabled(celebrationSoundEnabled()); }, []);
   const toggleSound = () => {
@@ -124,7 +131,7 @@ export default function PronunciationFeedback({
           style={{ borderColor: "var(--lingo-border)", background: "var(--lingo-sky-pale)" }}
         >
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lingo-blue)]">
-            Focus on this
+            {onboarding ? "We will be focusing on this later" : "Focus on this"}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <span className="lingo-display text-3xl font-bold text-[var(--lingo-navy)]">{focus.practiceText}</span>
@@ -148,14 +155,21 @@ export default function PronunciationFeedback({
                 </p>
               )}
             </div>
-            <SpeakerButton text={focus.practiceText} type="word" size="md" />
+            <SpeakerButton
+              text={focus.practiceText}
+              type="word"
+              size="md"
+              playSpeech={onboarding ? playOnboardingTextToSpeech : undefined}
+              rate={onboarding ? 0.8 : undefined}
+              ariaLabel={onboarding ? `Play pronunciation of ${focus.practiceText}` : undefined}
+            />
           </div>
           {guide?.commonMistake && (
             <p className="mt-3 text-xs text-[var(--lingo-text-muted)]">
               Common slip: {guide.commonMistake}
             </p>
           )}
-          {!pathname?.startsWith("/app/pronunciation/learn")&&<Link href={`/app/pronunciation/learn/${lessonForTone(focus.targetTone,focus.sandhiApplied)}?returnTo=${encodeURIComponent(safeCourseReturn((pathname??"/app/pronunciation/practice")+(search.toString()?"?"+search.toString():"")))}`} className="mt-4 inline-block text-sm font-semibold text-[var(--lingo-teal)] underline">Review this tone lesson</Link>}
+          {!onboarding && !pathname?.startsWith("/app/pronunciation/learn")&&<Link href={`/app/pronunciation/learn/${lessonForTone(focus.targetTone,focus.sandhiApplied)}?returnTo=${encodeURIComponent(safeCourseReturn((pathname??"/app/pronunciation/practice")+(search.toString()?"?"+search.toString():"")))}`} className="mt-4 inline-block text-sm font-semibold text-[var(--lingo-teal)] underline">Review this tone lesson</Link>}
         </div>
       )}
 

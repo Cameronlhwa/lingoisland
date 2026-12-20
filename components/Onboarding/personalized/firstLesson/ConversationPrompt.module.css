@@ -47,3 +47,13 @@
   .panel[data-english="true"] .bubble::before { background: #e8f6e8; top: auto; bottom: 12px; left: -5px; }
   .panel[data-english="true"] .task { color: #244a34; font-size: 17px; font-weight: 500; }
 }
+
+/* Keep the speaker next to the bubble in the compact Journey builder. */
+@media (max-width: 767px) {
+  [data-journey-sentence] .panel[data-english="true"] .toolbar {display:flex; margin-bottom:8px;}
+  [data-journey-sentence] .panel[data-english="true"] .dialogue {display:flex; gap:10px;align-items:flex-end;}
+  [data-journey-sentence] .panel[data-english="true"] .avatar {display:block;width:54px;height:54px;margin:0;}
+  [data-journey-sentence] .panel[data-english="true"] .bubble {padding:12px 14px;}
+  [data-journey-sentence] .panel[data-english="true"] .bubble::before {width:12px;height:12px;left:-4px;bottom:16px;}
+  [data-journey-sentence] .panel[data-english="true"] .task {font-size:16px;font-weight:600;}
+}

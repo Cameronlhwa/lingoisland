@@ -1,5 +1,7 @@
 "use client";
 
+import { useSimpleQuestions } from "./OnboardingExperiment";
+
 import { useState } from "react";
 import { Plus, X, BriefcaseBusiness, GraduationCap, Heart, Plane, Coffee, Compass } from "lucide-react";
 import { ONBOARDING_EVENTS } from "@/lib/onboarding/personalized/analytics";
@@ -38,6 +40,16 @@ const INPUT =
 
 const GOAL_LIMIT_MESSAGE = "Pick up to two reasons.";
 
+const shortGoals: Record<GoalKey, string> = {
+  work: "Work", school: "School", heritage: "Family & heritage",
+  travel: "Travel", everyday: "Daily life", other: "Something else",
+};
+const shortLevels = {
+  new: "I’m just starting", few_words: "A few words",
+  simple_sentences: "Simple sentences", basic_conversations: "Short conversations",
+  familiar_topics: "Conversations about familiar topics", complex_topics: "Complex discussions",
+};
+
 const goalArt = {
   work: [BriefcaseBusiness, "#2872ae", "#e5f2ff"],
   school: [GraduationCap, "#7554b7", "#f1ebff"],
@@ -55,6 +67,7 @@ function GoalIcon({goal}: {goal: GoalKey}) {
 }
 
 export function GoalStep({ state, update, next, back, progress, track }: StepProps) {
+  const simple = useSimpleQuestions();
   const { primary, secondary, otherText } = state.answers.goal;
   const [text, setText] = useState(otherText ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -96,8 +109,8 @@ export function GoalStep({ state, update, next, back, progress, track }: StepPro
 
   return (
     <StepFrame
-      title="Why do you want to learn Mandarin?"
-      subtitle="Choose up to two goals for your plan."
+      title={simple ? "Why learn Mandarin?" : "Why do you want to learn Mandarin?"}
+      subtitle={simple ? "Pick up to two." : "Choose up to two goals for your plan."}
       progress={progress}
       onBack={back}
     >
@@ -110,8 +123,8 @@ export function GoalStep({ state, update, next, back, progress, track }: StepPro
             selected={selected(goal.key)}
             onSelect={() => toggle(goal.key)}
             icon={<GoalIcon goal={goal.key} />}
-            title={goal.label}
-            description={<span className="hidden sm:block">{goal.description}</span>}
+            title={simple ? shortGoals[goal.key] : goal.label}
+            description={simple ? undefined : <span className="hidden sm:block">{goal.description}</span>}
           />
         ))}
       </div>
@@ -142,6 +155,7 @@ export function GoalStep({ state, update, next, back, progress, track }: StepPro
 }
 
 export function InterestsStep({ state, update, next, back, progress, track }: StepProps) {
+  const simple = useSimpleQuestions();
   const { primary, secondary } = state.answers.goal;
   const { keys, custom } = state.answers.interests;
   const [adding, setAdding] = useState(false);
@@ -200,8 +214,8 @@ export function InterestsStep({ state, update, next, back, progress, track }: St
 
   return (
     <StepFrame
-      title="Which situations do you want to handle first?"
-      subtitle="Pick at least one, or let us choose for you."
+      title={simple ? "What do you want to practice?" : "Which situations do you want to handle first?"}
+      subtitle={simple ? "Pick one or more, or let us choose." : "Pick at least one, or let us choose for you."}
       progress={progress}
       onBack={back}
     >
@@ -289,11 +303,16 @@ export function InterestsStep({ state, update, next, back, progress, track }: St
 }
 
 export function LevelStep({ state, update, next, back, progress, track }: StepProps) {
+  const simple = useSimpleQuestions();
   const selected = state.answers.level.selfReport;
+  function submit(choice: NonNullable<typeof selected>) {
+    track(ONBOARDING_EVENTS.levelSelected, { self_report: choice, claimed_level: SELF_REPORT_OPTIONS.find(item => item.key === choice)?.level });
+    next(simple ? { level: { selfReport: choice } } : undefined);
+  }
   return (
     <StepFrame
-      title="How does your Mandarin feel right now?"
-      subtitle="Choose the closest fit. There’s no wrong answer."
+      title={simple ? "How much Mandarin do you know?" : "How does your Mandarin feel right now?"}
+      subtitle={simple ? "Pick the closest match." : "Choose the closest fit. There’s no wrong answer."}
       progress={progress}
       onBack={back}
     >
@@ -302,52 +321,47 @@ export function LevelStep({ state, update, next, back, progress, track }: StepPr
           <OptionCard
             key={option.key}
             compact
-            mobileDetailOnSelect
+            mobileDetailOnSelect={!simple}
             testId={`level-${option.key}`}
             selected={selected === option.key}
-            onSelect={() => update({ level: { selfReport: option.key } })}
-            title={option.label}
+            onSelect={() => simple ? submit(option.key) : update({ level: { selfReport: option.key } })}
+            title={simple ? shortLevels[option.key] : option.label}
             description={
               option.example ? (
                 <>
-                  {option.description}
-                  <span className="text-[#9AA8B5]"> · </span>
+                  {!simple && <>{option.description}<span className="text-[#9AA8B5]"> · </span></>}
                   <span lang="zh-Hans">{option.example.hanzi}</span>
                   <span className="text-[#9AA8B5]"> · {option.example.gloss}</span>
                 </>
               ) : (
-                option.description
+                simple ? undefined : option.description
               )
             }
           />
         ))}
       </div>
-      <PrimaryButton mobileSticky
-        className="mt-8"
-        disabled={!selected}
-        data-testid="continue"
-        onClick={() => {
-          const option = SELF_REPORT_OPTIONS.find((item) => item.key === selected);
-          track(ONBOARDING_EVENTS.levelSelected, { self_report: selected, claimed_level: option?.level });
-          next();
-        }}
-      >
-        Continue
-      </PrimaryButton>
+      {!simple && (
+        <PrimaryButton mobileSticky className="mt-8" disabled={!selected} data-testid="continue"
+          onClick={() => { if (selected) submit(selected); }}
+        >
+          Continue
+        </PrimaryButton>
+      )}
     </StepFrame>
   );
 }
 
 export function AvailabilityStep({ state, update, next, back, progress, track }: StepProps) {
+  const simple = useSimpleQuestions();
   const availability = state.answers.availability;
   const ready = Boolean(availability.minutes && availability.days);
   const set = (patch: Partial<typeof availability>) => update({ availability: { ...availability, ...patch } });
 
   return (
     <StepFrame
-      title="How much time can you usually spend learning Mandarin?"
-      mobileTitle="How much time can you make for Mandarin?"
-      subtitle="Choose a pace that fits your day."
+      title={simple ? "How long can you practice each day?" : "How much time can you usually spend learning Mandarin?"}
+      mobileTitle={simple ? "How long can you practice each day?" : "How much time can you make for Mandarin?"}
+      subtitle={simple ? undefined : "Choose a pace that fits your day."}
       progress={progress}
       onBack={back}
     >
@@ -365,7 +379,7 @@ export function AvailabilityStep({ state, update, next, back, progress, track }:
       </div>
 
       <div className="mt-5 sm:mt-7">
-        <SectionLabel id="days-label">How many days each week feels realistic?</SectionLabel>
+        <SectionLabel id="days-label">{simple ? "How many days a week?" : "How many days each week feels realistic?"}</SectionLabel>
         <div role="group" aria-labelledby="days-label" className="mt-2.5 grid grid-cols-3 gap-2 sm:gap-2.5">
           {DAYS_OPTIONS.map((option) => (
             <OptionCard mobileTile

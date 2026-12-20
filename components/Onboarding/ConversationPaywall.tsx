@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAnalytics } from "@/lib/posthog/client";
+import { useValidFlags, useIsOnboardingPreview } from "./personalized/OnboardingExperiment";
+import { RECEIPT_FLAG } from "@/lib/onboarding/personalized/experiment";
+import TutorComparison from "./TutorComparison";
 import AppLogo from "@/components/app/AppLogo";
 import styles from "./ConversationPaywall.module.css";
 import { Check, X } from "lucide-react";
@@ -30,9 +33,22 @@ export default function ConversationPaywall({
   onProceedCheckout: () => void;
 }) {
   const { posthog, captureEvent } = useAnalytics();
+  const { receipt } = useValidFlags();
+  const preview = useIsOnboardingPreview();
+  const receiptExposed = useRef(false);
+  useEffect(() => {
+    if (preview || !receipt || receiptExposed.current) return;
+    receiptExposed.current = true;
+    captureEvent("$feature_flag_called", {
+      "$feature_flag": RECEIPT_FLAG,
+      "$feature_flag_response": receipt,
+    });
+  }, [preview, receipt, captureEvent]);
+
   const [mobileTest, setMobileTest] = useState(false);
   const exposed = useRef(false);
   useEffect(() => {
+    if (preview) return;
     const mobile = window.matchMedia("(max-width: 767px)");
     let assigned: "control" | "test" | undefined;
     const update = () => {
@@ -52,7 +68,7 @@ export default function ConversationPaywall({
     mobile.addEventListener("change", update);
     update();
     return () => { mobile.removeEventListener("change", update); unsubscribe?.(); };
-  }, [posthog, captureEvent]);
+  }, [posthog, captureEvent, preview]);
   const yearly = billingInterval === "yearly";
   const selected = pricing[billingInterval];
   const comparison = activation.comparison;
@@ -93,6 +109,7 @@ export default function ConversationPaywall({
         <section
           aria-labelledby="conversation-offer-title"
           data-testid="conversation-paywall"
+          data-receipt-variant={receipt ?? "control"}
           data-checkout-modal-variant={mobileTest ? "test" : "control"}
           className={`${mobileTest ? styles.testPanel : ""} relative w-full rounded-[28px] bg-white px-5 pb-5 pt-8 text-center shadow-[0_20px_60px_-20px_rgba(7,30,46,0.3)] sm:px-9 sm:pb-6 sm:pt-9`}
         >
@@ -113,8 +130,11 @@ export default function ConversationPaywall({
             id="conversation-offer-title"
             className="lingo-display mx-auto max-w-[22ch] text-[25px] leading-[1.15] text-[var(--lingo-navy)] sm:text-[32px]"
           >
-            {activation.headline}
+            {receipt === "test" ? "Get fluent faster" : activation.headline}
           </h1>
+          {receipt === "test" ? (
+            <TutorComparison meetingMinutes={activation.meetingMinutes} yearly={yearly} subline={activation.subline} />
+          ) : <>
           <p className="mx-auto mt-2.5 max-w-[360px] text-[15px] leading-relaxed text-[#5A7A90] sm:text-base">
             {activation.subline}
           </p>
@@ -132,6 +152,7 @@ export default function ConversationPaywall({
               </li>
             ))}
           </ul>
+          </>}
 
           {mobileTest ? <div role="group" aria-label="Billing plan" className={styles.planChoices} data-testid="conversation-plan-choices">
             {(["monthly", "yearly"] as const).map(interval => {
@@ -158,18 +179,20 @@ export default function ConversationPaywall({
 
           <div
             data-testid="conversation-price"
-            className="mt-3 flex items-center gap-3 rounded-2xl border border-[#20674F] bg-white px-4 py-3.5 text-left sm:px-5"
+            className={receipt === "test"
+              ? "mt-3 flex flex-row-reverse items-center gap-2 rounded-2xl border border-[#aac5b9] bg-white px-3 py-3 text-center sm:gap-4 sm:px-5"
+              : "mt-3 flex items-center gap-3 rounded-2xl border border-[#20674F] bg-white px-4 py-3.5 text-left sm:px-5"}
           >
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold leading-snug text-[var(--lingo-navy)]">
+              {receipt !== "test" && <p className="text-[15px] font-bold leading-snug text-[var(--lingo-navy)]">
                 {yearly ? "Yearly plan" : "Monthly plan"}
-              </p>
+              </p>}
               <p className="mt-0.5 text-[12.5px] leading-snug text-[#5A7A90]">
                 {yearly ? `${selected.note}. Cancel anytime.` : "Billed monthly. Cancel anytime."}
               </p>
             </div>
             <div aria-hidden className="h-10 w-px shrink-0 bg-[#D5E0E8]" />
-            <p className="shrink-0 text-right">
+            <p className={receipt === "test" ? "flex-1 whitespace-nowrap" : "shrink-0 text-right"}>
               <span className="text-[22px] font-bold leading-none text-[var(--lingo-navy)] sm:text-[24px]">
                 {selected.price}
               </span>
@@ -189,7 +212,7 @@ export default function ConversationPaywall({
             type="button"
             disabled={checkoutLoading}
             onClick={() => {
-              if (window.matchMedia("(max-width: 767px)").matches) captureEvent("checkout_modal_cta_clicked", { checkout_modal_variant: mobileTest ? "test" : "control", "$feature/checkout-modal": mobileTest ? "test" : "control", billing_interval: billingInterval });
+              if (!preview && window.matchMedia("(max-width: 767px)").matches) captureEvent("checkout_modal_cta_clicked", { checkout_modal_variant: mobileTest ? "test" : "control", "$feature/checkout-modal": mobileTest ? "test" : "control", billing_interval: billingInterval });
               onProceedCheckout();
             }}
             data-testid="conversation-continue"

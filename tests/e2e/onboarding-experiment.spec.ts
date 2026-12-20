@@ -9,11 +9,12 @@ async function setup(page:Page,flag:unknown="control"){
  await page.route("**/api/entitlements**",route=>route.fulfill({json:{isPro:false}}));
  await page.addInitScript(()=>{window.__lingoAnalyticsSpy=true;});
 }
-async function toLevel(page:Page){
+async function toLevel(page:Page, simple = false){
  await page.goto("/onboarding/journey");
  await page.getByTestId("goal-work").click();await page.getByTestId("continue").click();
  await page.getByTestId("interest-meetings").click();await page.getByTestId("continue").click();
- await page.getByTestId("level-few_words").click();await page.getByTestId("continue").click();
+ await page.getByTestId("level-few_words").click();
+ if (!simple) await page.getByTestId("continue").click();
 }
 for(const flag of ["control",false,true,"missing","unexpected"])test(`flag ${flag}: production is default`,async({page})=>{
  await setup(page,flag);await toLevel(page);
@@ -119,3 +120,63 @@ for (const [width, arm] of [[390, "test"], [1280, "control"]] as const) {
     if (process.env.ISLAND_REVIEW_DIR) await page.screenshot({path: process.env.ISLAND_REVIEW_DIR + "/ready-" + width + ".png"});
   });
 }
+
+for (const [questions, mini] of [
+  ["test", "control"], ["test", "test"], ["control", "test"], [true, "control"],
+] as const) {
+  test(`questions ${questions} are independent of mini-lesson ${mini}`, async ({ page }) => {
+    const simple = questions === "test";
+    const flag = "simpler-onboarding-questions";
+    await page.setViewportSize({width: mini === "test" ? 390 : 1280, height: 844});
+    await setup(page, mini);
+    await page.route("**/flags/**", route => route.fulfill({json: {
+      featureFlags: { [flag]: questions, "mini-lesson-onboarding": mini },
+      featureFlagPayloads: {},
+    }}));
+    await page.goto("/onboarding/journey");
+    await expect(page.getByTestId("goal-work")).toHaveText(simple ? "Work" : /Work or business/);
+    await expect(page.getByRole("heading", {name: simple ? "Why learn Mandarin?" : "Why do you want to learn Mandarin?"})).toBeVisible();
+    await page.getByTestId("goal-work").click();
+    await page.getByTestId("continue").click();
+    await page.getByTestId("interest-meetings").click();
+    await page.getByTestId("continue").click();
+    await expect(page.getByTestId("level-few_words")).toContainText("你好");
+    await expect(page.getByTestId("continue")).toHaveCount(simple ? 0 : 1);
+    await page.getByTestId("level-few_words").click();
+    if (!simple) await page.getByTestId("continue").click();
+    await expect(page.getByTestId("onboarding-step")).toHaveAttribute("data-step", mini === "test" ? "vocab_basic" : "experience");
+    const events = await page.evaluate(() => window.__lingoAnalyticsEvents);
+    const goal = events?.find(e => e.event === "onboarding_goal_selected");
+    expect(goal).toBeDefined();
+    expect(goal?.properties[`$feature/${flag}`]).toBe(questions === true ? undefined : questions);
+  });
+}
+
+test("simpler questions keep schedule conversion and goal answers intact", async ({page}) => {
+  await setup(page);
+  await page.route("**/flags/**", route => route.fulfill({json:{
+    featureFlags: {"simpler-onboarding-questions":"test","mini-lesson-onboarding":"control"},
+    featureFlagPayloads: {},
+  }}));
+  await toLevel(page, true);
+  for (const id of ["experience-on_and_off", "pain-stay_quiet", "timing-ongoing", "learning-pain-forget_words"]) {
+    await expect(page.getByTestId(id)).toBeVisible();
+    const single = id.startsWith("experience-") || id.startsWith("timing-");
+    await expect(page.getByTestId("continue")).toHaveCount(single ? 0 : 1);
+    await page.getByTestId(id).click();
+    if (!single) await page.getByTestId("continue").click();
+  }
+  await page.getByTestId("social-proof-continue").click();
+  await page.getByTestId("minutes-10").click();
+  await page.getByTestId("days-5").click();
+  await page.getByTestId("continue").click();
+  const conversions = await page.evaluate(() => window.__lingoAnalyticsEvents?.filter(e => e.event === "onboarding_availability_selected"));
+  expect(conversions).toHaveLength(1);
+  expect(conversions?.[0].properties["$feature/simpler-onboarding-questions"]).toBe("test");
+  const answers = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).answers, LOCAL_STORAGE_KEY);
+  expect(answers.goal.primary).toBe("work");
+  expect(answers.level.selfReport).toBe("few_words");
+  expect(answers.experience.key).toBe("on_and_off");
+  expect(answers.usingPain.timing).toBe("ongoing");
+  expect(answers.availability).toMatchObject({ minutes: "10", days: "5" });
+});

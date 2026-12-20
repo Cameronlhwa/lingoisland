@@ -1,4 +1,5 @@
 "use client";
+import { useSimpleQuestions } from "../OnboardingExperiment";
 import {celebrateCorrectAnswer} from "./CorrectCelebration";
 import styles from "./CoursePlacementGate.module.css";
 import { useState, useEffect, type ReactNode } from "react";
@@ -11,6 +12,7 @@ import { beginPlacement, parseCoursePlacement, recordWordCheck, finishGrammarPro
 import { CARD_BORDER, GREEN, MUTED, PrimaryButton, StepFrame, TextButton, SKY_PALE } from "../ui";
 
 export function CoursePlacementGate({answers,tier,onSave,onBack,children}:{answers:OnboardingAnswers;tier:CourseTier;onSave:(progress:FirstLessonProgress)=>void;onBack:(()=>void)|null;children:(course:BudgetCourse)=>ReactNode}) {
+ const simple = useSimpleQuestions();
  const goal=answers.goal.primary??"other", firstLevel=answers.firstLevelVariant??"control";
  const [placement,setPlacement]=useState<CoursePlacement>(()=>{
   const saved=parseCoursePlacement(answers.firstLesson.coursePlacement);
@@ -46,7 +48,7 @@ export function CoursePlacementGate({answers,tier,onSave,onBack,children}:{answe
   persist({...placement,evidence});
  };
 
- return <StepFrame title="Let’s find your starting point." subtitle="Tap words you understand. Leave the others unselected." onBack={onBack}>
+ return <StepFrame title={simple ? "Let’s confirm your starting point." : "Let’s find your starting point."} subtitle="Tap words you understand. Leave the others unselected." onBack={onBack}>
   <div data-testid="course-placement" data-course-tier={placement.tier} data-course-variant={placement.variant}>
    {placement.notice&&<p role="status" className="mb-4 rounded-2xl p-3 text-sm" style={{background:SKY_PALE,color:GREEN}}>{placement.notice}</p>}
    {placement.visited.length>0&&<p className="mb-3 text-sm" style={{color:MUTED}}>Just a few different words to check. We’ve kept your earlier answers.</p>}

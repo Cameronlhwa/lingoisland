@@ -16,6 +16,7 @@ interface SpeakerButtonProps {
   label?: ReactNode;
   /** Describe contextual playback when the visible label is only one character. */
   ariaLabel?: string;
+  playSpeech?: (text: string, rate: number) => Promise<void>;
 }
 
 /**
@@ -29,6 +30,7 @@ export default function SpeakerButton({
   rate: rateOverride,
   label,
   ariaLabel,
+  playSpeech = playTextToSpeech,
 }: SpeakerButtonProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function SpeakerButton({
       const rate =
         rateOverride ??
         (type === "word" ? settings.ttsRateWords : settings.ttsRateSentences);
-      await playTextToSpeech(text, rate);
+      await playSpeech(text, rate);
     } catch (err) {
       console.error("Failed to play audio:", err);
       setError("Failed to play audio");

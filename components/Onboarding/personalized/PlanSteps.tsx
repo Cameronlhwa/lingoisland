@@ -2,7 +2,7 @@
 import {usePassage} from "./Passage";
 import {RouteChart} from "./RouteChart";
 import ocean from "./Passage.module.css";
-import { Letter, POSTMARK_MS, TAKEOFF_MS, PLAN_REVEAL_MS } from "./Letter";
+import { Letter, POSTMARK_MS, SPIN_MS, BURST_MS, TAKEOFF_MS, PLAN_REVEAL_MS } from "./Letter";
 import { MobilePlanPath } from "./MobilePlanPath";
 import { destinationFor } from "@/lib/onboarding/personalized/progress";
 
@@ -245,6 +245,8 @@ export function CommitmentStep({
         timers.current.push(window.setTimeout(() => cue("stamp"), 300));
         timers.current.push(window.setTimeout(() => cue("turn"), POSTMARK_MS));
         timers.current.push(window.setTimeout(() => cue("drop"), POSTMARK_MS + 470));
+        timers.current.push(window.setTimeout(() => cue("letterSpin"), SPIN_MS));
+        timers.current.push(window.setTimeout(() => cue("letterBurst"), BURST_MS));
         timers.current.push(window.setTimeout(() => cue("water"), TAKEOFF_MS));
       }
     }

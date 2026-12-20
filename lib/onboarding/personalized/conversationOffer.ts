@@ -128,6 +128,7 @@ export function conversationOffer(answers: OnboardingAnswers, plan: LearningPlan
     presentation: "conversation" as const,
     headline: headlineFor(answers, goal),
     subline: sublineFor(answers, plan),
+    meetingMinutes: destination === "joining team meetings" ? plan.minutesPerDay : undefined,
     comparison: {
       title: `Your progress toward ${destination}`,
       weeks: PATH_WEEKS,

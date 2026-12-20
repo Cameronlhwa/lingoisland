@@ -1,6 +1,7 @@
 "use client";
 import {useMatchProgress} from "../Passage";
 import {useTileMotion} from "./useTileMotion";
+import wordCardStyles from "./WordCard.module.css";
 import tileStyles from "./SentenceTiles.module.css";
 import { isCorrectBuildAnswer } from "@/lib/lessons/buildAnswer";
 import {meaningQuizChoices} from "@/lib/onboarding/personalized/firstLesson/quizChoices";
@@ -63,7 +64,7 @@ export function RouteIcon({ route }: { route: AuthoredLesson["route"] }) {
   return <Icon size={28} aria-hidden />;
 }
 export function WordCard({ phrase, route, onUnavailable }: { phrase: LessonPhrase; route?: AuthoredLesson["route"]; onUnavailable?: () => void }) {
-  return <div className="rounded-2xl border px-4 py-6 text-center" style={{ borderColor: CARD_BORDER, background: SKY_PALE }}>
+  return <div className={`${wordCardStyles.paper} rounded-2xl border px-4 py-6 text-center`}>
     {route && <div className="mb-3 flex justify-center" style={{ color: GREEN }}><RouteIcon route={route} /></div>}
     <p className="text-[28px] font-bold leading-relaxed sm:text-[34px]" lang="zh-CN" style={{ color: NAVY }}>{phrase.hanzi}</p>
     <p className="mt-1 text-base" style={{ color: MUTED }}>{phrase.pinyin}</p>

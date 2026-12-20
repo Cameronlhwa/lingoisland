@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 
 export type Cue =
-  "fairyDust" | "drop" | "match" | "win" | "tap" | "water" | "stamp" | "turn";
+  "fairyDust" | "drop" | "match" | "win" | "tap" | "water" | "stamp" | "turn" | "letterSpin" | "letterBurst";
 export const effectsPreference = "island:onboarding-effects-muted";
 export const LessonEffects = createContext<null | ((cue: Cue) => void)>(null);
 export const usePassage = () => useContext(LessonEffects);
@@ -17,6 +17,8 @@ export function effect(ctx: AudioContext, cue: Exclude<Cue, "fairyDust">) {
     water: 0.33,
     stamp: 0.16,
     turn: 0.19,
+    letterSpin: 0.84,
+    letterBurst: 0.56,
   }[cue];
   const buffer = ctx.createBuffer(
     1,
@@ -29,6 +31,23 @@ export function effect(ctx: AudioContext, cue: Exclude<Cue, "fairyDust">) {
   for (let i = 0; i < samples.length; i++) {
     const t = i / samples.length;
     low += 0.16 * (Math.random() * 2 - 1 - low);
+    if (cue === "letterSpin") {
+      // Two passes of the paper edge, with a quick intake before the burst.
+      const rush = Math.sin(Math.PI * t) ** 2;
+      const flutter = Math.sin(2 * Math.PI * t) ** 4;
+      samples[i] = low * (0.11 * rush + 0.16 * flutter);
+      continue;
+    }
+    if (cue === "letterBurst") {
+      // A short pressure pop under a soft spray of paper noise.
+      phase += (2 * Math.PI * (80 + 220 * Math.exp(-24 * t))) / ctx.sampleRate;
+      samples[i] =
+        Math.min(1, t * 200) *
+        (0.2 * Math.sin(phase) * Math.exp(-16 * t) +
+          0.32 * low * Math.exp(-5 * t)) *
+        (1 - t);
+      continue;
+    }
     if (cue === "drop" || cue === "match" || cue === "win") {
       // A damped wooden landing, a bubble for a pair and a brief spray for a full answer.
       const win = cue === "win";

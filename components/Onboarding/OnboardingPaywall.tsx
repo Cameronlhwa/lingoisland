@@ -33,9 +33,11 @@ import MobileJourneyUpgradeModal, {
   type PaywallPlanPricing,
 } from "@/components/Onboarding/MobileJourneyUpgradeModal";
 
+import { monthlyCents, yearlyCents, dollars } from "./offerPrices";
+
 const PLAN_PRICING: PaywallPlanPricing = {
-  monthly: { price: "$9.99", note: "Cancel anytime" },
-  yearly: { price: "$6.67", note: "$79.99 billed yearly" },
+  monthly: { price: dollars(monthlyCents), note: "Cancel anytime" },
+  yearly: { price: dollars(yearlyCents / 12), note: `${dollars(yearlyCents)} billed yearly` },
 };
 
 const MUTED = "#5A7A90";
@@ -123,6 +125,7 @@ const BENEFITS: {
 /** Frames the paywall as activating a plan the learner already built. */
 export type PaywallActivation = {
   presentation?: "conversation";
+  meetingMinutes?: number;
   illustration?: string;
   levelNote?: string;
   eyebrow: string;

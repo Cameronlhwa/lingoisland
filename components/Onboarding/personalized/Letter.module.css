@@ -5,6 +5,7 @@
   line-height: 1.4;
 }
 .card,
+.reverse,
 .sheet {
   --paper: linear-gradient(115deg, #fffdf6, #fff9e9);
   --trim: repeating-linear-gradient(
@@ -286,7 +287,30 @@
   width: min(222px, 70vw, 35vh);
   aspect-ratio: 1.52;
   border-radius: 8px;
+}
+.mail {
+  transform-style: preserve-3d;
+  animation:
+    fly 2400ms var(--postmark) both,
+    takeoff 470ms var(--takeoff) forwards;
+}
+.face,
+.reverse {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
   filter: drop-shadow(0 10px 12px #593c222b);
+}
+.reverse {
+  transform: rotateY(180deg);
+  padding: 12px;
+}
+.reverse .postage {
+  scale: 0.72;
+  transform-origin: top right;
+}
+.face {
+  border-radius: inherit;
 }
 .back {
   background: #cb8a53;
@@ -299,21 +323,18 @@
     visibility: hidden;
   }
 }
-.mail {
+.face {
   background: linear-gradient(#eac994, #ffefbe);
   background-size: 100% 0;
   background-repeat: no-repeat;
-  animation:
-    fly 2400ms var(--postmark) both,
-    fill 1ms calc(var(--postmark) + 360ms) forwards;
+  animation: fill 1ms calc(var(--postmark) + 360ms) forwards;
 }
 @keyframes fill {
   to {
     background-size: 100% 100%;
   }
 }
-/* Keep the fold and impact on their original beats. Let the sealed
-   envelope drift for a second before its final sweep. */
+/* The turn starts at 720ms (30%) and lands at 1560ms (65%). */
 @keyframes fly {
   0%,
   4% {
@@ -331,22 +352,132 @@
   23% {
     transform: scale(1.03);
   }
-  34% {
-    transform: translateY(-5px) rotate(-4deg);
+  30% {
+    transform: perspective(850px) translateY(12px) rotate(-10deg) rotateY(-22deg) scale(0.92);
+    animation-timing-function: cubic-bezier(0.35, 0, 0.38, 1);
   }
-  56% {
-    transform: translateY(3px) rotate(2deg);
+  65% {
+    transform: perspective(850px) translateY(-3vh) rotate(4deg) rotateY(360deg) scale(1.28);
   }
-  72.5% {
-    transform: rotate(-5deg);
+  71% {
+    transform: perspective(850px) translateY(-2vh) rotate(-4deg) rotateY(360deg) scale(1.14);
   }
-  82% {
-    transform: translate(-9vw, 3vh) rotate(-12deg) scale(0.94);
-    animation-timing-function: cubic-bezier(0.34, 0, 0.65, 0.48);
+  80%, 100% {
+    transform: perspective(850px) translateY(-3vh) rotate(-6deg) rotateY(360deg) scale(1.18);
+  }
+}
+@keyframes takeoff {
+  from {
+    transform: perspective(850px) translateY(-3vh) rotate(-6deg) rotateY(360deg) scale(1.18);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.5);
   }
   100% {
-    transform: translate(43vw, -51vh) rotate(24deg) scale(0.23);
+    transform: perspective(850px) translate(43vw, -68vh) rotate(24deg) rotateY(360deg) scale(0.23);
   }
+}
+
+.recipient {
+  position: absolute;
+  top: calc(var(--altitude, 50vh) + min(104px, 32vw, 16vh));
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 88vw;
+  padding: 0.32em 0.95em;
+  border: 1px solid #ecd3a5;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #fffdf5fa, #fff2d7ed), var(--wash);
+  box-shadow: 0 3px 0 #eac591, 0 8px 18px #583c2340;
+  color: #195f50;
+  font-size: clamp(20px, 6vw, 32px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation:
+    popIn 420ms calc(var(--burst) + 90ms) both,
+    fadeOut 220ms var(--takeoff) forwards;
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-18px) scale(0.5) rotate(-6deg); }
+  62% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes fadeOut {
+  to { opacity: 0; transform: translateY(-16px) scale(0.9); }
+}
+
+.orbit,
+.halo,
+.stars {
+  position: absolute;
+  top: calc(var(--altitude, 50vh) - 3vh);
+  left: 50%;
+  translate: -50% -50%;
+  width: min(420px, 94vw, 65vh);
+  aspect-ratio: 1;
+}
+.orbit {
+  transform: rotate(-12deg) scaleY(0.48);
+  filter: drop-shadow(0 0 8px #fff8b4);
+  animation: gather 840ms var(--spin) both;
+}
+.orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(transparent 0deg, #fff2ae77 110deg, white 174deg, transparent 180deg);
+  mask: radial-gradient(closest-side, transparent 90%, black 97%, transparent);
+  animation: swirl 840ms var(--spin) ease-in both;
+}
+@keyframes gather {
+  from { opacity: 0; scale: 0.55; }
+  30%, 80% { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.74; }
+}
+@keyframes swirl {
+  to { transform: rotate(540deg); }
+}
+.halo {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffef4 25%, #ffec98aa 55%, #fff8d25c 67%, #ffffffe0 70%, transparent 75%);
+  animation: bloom 710ms var(--burst) ease-out both;
+}
+@keyframes bloom {
+  from { opacity: 0; scale: 0.4; }
+  16% { opacity: 1; }
+  to { opacity: 0; scale: 2.3; }
+}
+.stars i {
+  position: absolute;
+  inset: 50% 0 auto 50%;
+  height: 12px;
+  transform-origin: 0 0;
+  animation: scatter 720ms calc(var(--burst) + var(--lag)) cubic-bezier(0.15, 0.65, 0.27, 1) both;
+}
+.stars i::after {
+  content: "";
+  position: absolute;
+  left: var(--travel);
+  width: 32px;
+  height: 5px;
+  border-radius: 100% 45%;
+  background: linear-gradient(90deg, #ffdd76cc, #fffcef), var(--wash);
+}
+.stars i:nth-child(odd) {
+  filter: drop-shadow(0 0 6px #ffdc67);
+}
+.stars i:nth-child(odd)::after {
+  width: 26px;
+  height: 32px;
+  background: #fffef0;
+  clip-path: polygon(50% 0, 61% 36%, 100% 50%, 61% 61%, 50% 100%, 38% 62%, 0 50%, 38% 36%);
+}
+@keyframes scatter {
+  from { opacity: 0; transform: scale(0.36); }
+  15%, 49% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.32); }
 }
 .pocket,
 .flap,
@@ -476,12 +607,16 @@
     background: #fffbefc7;
   }
   .sheet,
+  .recipient,
+  .orbit,
+  .stars,
+  .halo,
   .burst,
   .foam,
   .horizon {
     display: none;
   }
-  .mail {
+  .face {
     background-size: 100% 100%;
   }
 }
@@ -494,7 +629,7 @@
 
 @media (max-aspect-ratio: 4/5) {
   .flight {
-    --altitude: 25vh;
+    --altitude: 43vh;
   }
 }
 .arrival {

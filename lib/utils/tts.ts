@@ -31,12 +31,8 @@ export async function playTextToSpeech(
   rate: number = 1.0,
   onEnded?: () => void,
   endpoint: string = "/api/tts",
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; onPlaying?: (audio: HTMLAudioElement) => void } = {},
 ): Promise<void> {
-  if (process.env.NODE_ENV === "development" && typeof location !== "undefined" && location.pathname === "/local-review") {
-    onEnded?.()
-    return
-  }
   if (!text) {
     console.warn('playTextToSpeech: No text provided')
     return
@@ -105,6 +101,7 @@ export async function playTextToSpeech(
       if (currentAudio === audio) { currentAudio = null; setInteractionSpeechActive(false); }
     };
     await audio.play()
+    if (id === playbackId && currentAudio === audio) options.onPlaying?.(audio)
   } catch (error) {
     if (id !== playbackId) return
     setInteractionSpeechActive(false);

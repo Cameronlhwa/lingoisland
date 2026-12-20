@@ -1,0 +1,202 @@
+.panel {
+  display: grid;
+  grid-template-columns: 51% 49%;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(115deg, #fff9ea, #fff5dd);
+  scroll-margin-block: 20px;
+  outline: none;
+}
+.panel[data-strong="true"] {
+  background: linear-gradient(115deg, #f2fbf5, #d9f6ef);
+}
+.copy {
+  grid-area: 1 / 1;
+  padding: 24px 0 24px 24px;
+  text-align: center;
+}
+.copy h3 {
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #57341f;
+}
+.copy p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px auto 16px;
+  color: #526460;
+  max-width: 32ch;
+}
+.scene {
+  grid-area: 1 / 2;
+  position: relative;
+  align-self: stretch;
+  overflow: hidden;
+}
+.capy {
+  position: absolute;
+  width: 61%;
+  right: -7%;
+  bottom: -2%;
+  transform-origin: bottom right;
+}
+.badge {
+  position: absolute;
+  width: 43%;
+  left: 4%;
+  top: 50%;
+  translate: 0 -50%;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: white;
+  color: #17634e;
+  box-shadow:
+    0 6px 0 #15553b0d,
+    0 10px 25px #15553b0a;
+}
+.badge svg {
+  position: absolute;
+  inset: 3%;
+  width: 94%;
+  height: 94%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 6;
+}
+.badge strong {
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.badge span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #56716a;
+}
+.stars svg {
+  position: absolute;
+  color: #eaa42e;
+  fill: #ffdc70;
+}
+.stars svg:nth-child(1) {
+  left: 43%;
+  top: 13%;
+}
+.stars svg:nth-child(2) {
+  left: 55%;
+  top: 23%;
+  animation-delay: 0.46s;
+}
+.stars svg:nth-child(3) {
+  left: 4%;
+  bottom: 14%;
+  animation-delay: 0.58s;
+}
+@media (max-width: 639px) {
+  .panel {
+    display: block;
+  }
+  .scene {
+    height: 141px;
+    max-width: 310px;
+    margin-left: auto;
+  }
+  .capy {
+    width: 53%;
+    bottom: -6%;
+    right: -4%;
+  }
+  .badge {
+    width: min(112px, 40%);
+    left: 7%;
+  }
+  .copy {
+    position: relative;
+    background: rgba(255,255,255,.55);
+    border-top: 1px solid rgba(85,76,42,.08);
+    padding: 18px 18px 16px;
+  }
+  .copy p {
+    margin-bottom: 12px;
+  }
+  .stars svg:nth-child(1) {
+    top: 4%;
+    left: 46%;
+  }
+  .stars svg:nth-child(2) {
+    top: 20%;
+    left: 54%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capy {
+    animation: peek 0.65s 0.08s both;
+  }
+  .badge {
+    animation: present 0.48s 0.24s both;
+  }
+  .arc {
+    animation: fillScore 0.78s 0.34s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  .stars svg {
+    animation: twinkle 0.64s 0.35s both;
+  }
+  .copy {
+    animation: reveal 0.35s 0.16s ease-out both;
+  }
+}
+@keyframes peek {
+  0% {
+    transform: translate(105%, 25%) rotate(14deg);
+  }
+  60% {
+    transform: translate(-5%, -4%) rotate(-3deg);
+  }
+  82% {
+    transform: translate(2%, 1%) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes present {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fillScore {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes twinkle {
+  0% {
+    transform: scale(0) rotate(-65deg);
+  }
+  65% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}

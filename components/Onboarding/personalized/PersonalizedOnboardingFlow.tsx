@@ -1,5 +1,5 @@
 "use client";
-import {MINI_LESSON_ONBOARDING_FLAG} from "@/lib/onboarding/personalized/experiment";
+import {RECEIPT_FLAG, MINI_LESSON_ONBOARDING_FLAG, SIMPLE_QUESTIONS_FLAG} from "@/lib/onboarding/personalized/experiment";
 import {observeShown} from "./observeShown";
 import {graphicsPreview} from "@/lib/testing/graphicsPreview";
 import {Passage,usesPassage} from "./Passage";
@@ -50,7 +50,6 @@ import {
 import { CalibrationStep } from "./CalibrationStep";
 import { PronunciationStep } from "./PronunciationStep";
 import { OnboardingExperiment, OnboardingPreview, useOnboardingVariant, useFirstLevelVariant, useDragReplyVariant } from "./OnboardingExperiment";
-import {reviewScoringEnabled} from "@/lib/testing/reviewRecording";
 import {previewStorageKey} from "@/lib/testing/config";
 import { PreviewPaywall } from "./PreviewPaywall";
 import { OnboardingSuccessCelebrations } from "./firstLesson/CorrectCelebration";
@@ -75,9 +74,9 @@ const NAV_LOCK_MS = 450;
 
 type Account = { kind: AccountKind; firstName: string | null };
 
-type LocalReview={intro?:boolean;warmup?:boolean;speaking?:boolean;finish?:boolean;match?:boolean;step:StepId;arm:FirstLevelVariant};
+type LocalReview={questions?:FirstLevelVariant;intro?:boolean;warmup?:boolean;speaking?:boolean;reply?:boolean;finish?:boolean;match?:boolean;step:StepId;arm:FirstLevelVariant};
 export default function PersonalizedOnboardingFlow({ review, mode, preview = false, course = "control", firstLevel = "control", dragReply = "control" }: { mode: FlowMode; review?:LocalReview; preview?:boolean; course?:FirstLevelVariant; firstLevel?:FirstLevelVariant;dragReply?:FirstLevelVariant }) {
-  return <>{preview ? <OnboardingPreview course={course} firstLevel={firstLevel} dragReply={dragReply}><PersonalizedOnboardingContent mode={mode} preview review={process.env.NODE_ENV==="development"?review:undefined}/></OnboardingPreview> : <OnboardingExperiment><PersonalizedOnboardingContent mode={mode}/></OnboardingExperiment>}</>;
+  return <>{preview ? <OnboardingPreview receipt={process.env.NODE_ENV === "development" && review?.step === "paywall" ? review.arm : undefined} questions={process.env.NODE_ENV === "development" ? review?.questions : undefined} course={course} firstLevel={firstLevel} dragReply={dragReply}><PersonalizedOnboardingContent mode={mode} preview review={process.env.NODE_ENV==="development"?review:undefined}/></OnboardingPreview> : <OnboardingExperiment><PersonalizedOnboardingContent mode={mode}/></OnboardingExperiment>}</>;
 }
 function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode: FlowMode; preview?:boolean;review?:LocalReview }) {
   const variant = useOnboardingVariant();
@@ -133,6 +132,8 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
         ...properties,
         // Describes the actual UI, including fallback. Only an assignment gets a flag tag.
         onboarding_variant:variant,
+        ...(stepRef.current === "paywall" && validFlags.receipt ? {[`$feature/${RECEIPT_FLAG}`]: validFlags.receipt} : {}),
+        ...(validFlags.questions ? {[`$feature/${SIMPLE_QUESTIONS_FLAG}`]: validFlags.questions} : {}),
         ...(validFlags.mini===variant?{"$feature/mini-lesson-onboarding":variant}:{}),
         ...(answers?.firstLesson.startingPointVariant ? {
           starting_point_variant: answers.firstLesson.startingPointVariant,
@@ -231,7 +232,8 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
     if (initRef.current) return;
     initRef.current = true;
     if(review){
-      const example=graphicsPreview(review.step,review.match,review.finish,review.speaking,review.warmup,review.intro);
+      const example=graphicsPreview(review.step,review.match,review.finish || review.reply,review.speaking,review.warmup,review.intro);
+      if(review.reply) example.answers.firstLesson.followUpReplyId = null;
       stepRef.current=review.step;
       setStep(review.step);
       commit(markStarted(example,review.step,new Date()));
@@ -292,6 +294,21 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
     });
   },[preview,state,step,captureEvent,validFlags.drag,assignedShort]);
   const loaded = state !== null;
+  // Only learners who see the opening question enter this experiment.
+  const questionsExposed = useRef(false);
+  useEffect(() => {
+    const questions = validFlags.questions;
+    if (preview || !loaded || step !== "goal" || !questions || questionsExposed.current) return;
+    return observeShown(document.querySelector('[data-testid="goal-work"]'), () => {
+      if (questionsExposed.current) return;
+      questionsExposed.current = true;
+      captureEvent("$experiment_exposure", {
+        "$feature_flag": SIMPLE_QUESTIONS_FLAG,
+        "$feature_flag_response": questions,
+      });
+    });
+  }, [preview, loaded, step, validFlags.questions, captureEvent]);
+
   const miniExposure=useRef(false);
   useEffect(()=>{
     if(preview || !loaded || miniExposure.current || !posthog || validFlags.mini!==variant)return;
@@ -400,7 +417,6 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
   }, [goTo, preview]);
 
   const ensureSession = useCallback(async () => {
-    if(review && !reviewScoringEnabled())return false;
     if (preview) {
       try {
         const {auth}=createClient();
@@ -422,7 +438,7 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
     } catch {
       return false;
     }
-  }, [scheduleSave, preview, review]);
+  }, [scheduleSave, preview]);
 
   /**
    * Writes the "Did we get this right?" playback while the building animation
@@ -479,7 +495,7 @@ function PersonalizedOnboardingContent({ mode, preview = false, review }: { mode
   if (!state) return <OnboardingLoading />;
 
   // Keep the very same flight mounted while the screen underneath changes.
-  const sendOff = flight && <LetterFlight key="flight" origin={flight} onFinish={land} />;
+  const sendOff = flight && <LetterFlight key="flight" origin={flight} name={state.answers.commitment.name} onFinish={land} />;
 
   if (step === "paywall") {
     return (

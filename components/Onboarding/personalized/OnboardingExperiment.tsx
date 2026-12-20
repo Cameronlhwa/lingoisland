@@ -10,6 +10,8 @@ import {
 import OnboardingLoading from "./OnboardingLoading";
 import { useAnalytics } from "@/lib/posthog/client";
 import {
+  RECEIPT_FLAG,
+  SIMPLE_QUESTIONS_FLAG,
   MINI_LESSON_ONBOARDING_FLAG,
   FIRST_LEVEL_TEST_FLAG,
   DRAG_REPLY_FLAG,
@@ -26,8 +28,9 @@ const FirstLevelContext = createContext<FirstLevelVariant>("control");
 const DragReplyContext = createContext<FirstLevelVariant>("control");
 export const useDragReplyVariant = () => useContext(DragReplyContext);
 const StartingPointContext = createContext<Arm | undefined>(undefined);
-const ValidFlags = createContext<{ mini?: Arm; first?: Arm; drag?: Arm }>({});
+const ValidFlags = createContext<{ receipt?: Arm; questions?: Arm; mini?: Arm; first?: Arm; drag?: Arm }>({});
 export const useValidFlags = () => useContext(ValidFlags);
+export const useSimpleQuestions = () => useValidFlags().questions === "test";
 export const useStartingPointVariant = () => useContext(StartingPointContext);
 const PreviewContext = createContext(false);
 export const useIsOnboardingPreview = () => useContext(PreviewContext);
@@ -35,11 +38,15 @@ export const useOnboardingVariant = () => useContext(Context);
 export const useFirstLevelVariant = () => useContext(FirstLevelContext);
 export function OnboardingPreview({
   children,
+  receipt,
+  questions = "control",
   course = "control",
   firstLevel = "control",
   dragReply = "control",
 }: {
+  receipt?: Arm;
   children: ReactNode;
+  questions?: Arm;
   course?: FirstLevelVariant;
   firstLevel?: FirstLevelVariant;
   dragReply?: FirstLevelVariant;
@@ -50,7 +57,7 @@ export function OnboardingPreview({
       <PreviewContext.Provider value={true}>
         <Context.Provider value="test">
           <FirstLevelContext.Provider value={firstLevel}>
-            {children}
+            <ValidFlags.Provider value={{ questions, receipt }}>{children}</ValidFlags.Provider>
           </FirstLevelContext.Provider>
         </Context.Provider>
       </PreviewContext.Provider>
@@ -62,6 +69,8 @@ export function OnboardingPreview({
 export function OnboardingExperiment({ children }: { children: ReactNode }) {
   const { posthog } = useAnalytics();
   const [assignment, setAssignment] = useState<{
+    receipt?: Arm;
+    questions?: Arm;
     mini?: Arm;
     onboarding: OnboardingVariant;
     firstLevel: FirstLevelVariant;
@@ -83,6 +92,8 @@ export function OnboardingExperiment({ children }: { children: ReactNode }) {
       locked.current = true;
       // The flow captures exposure only after choosing its persisted assignment.
       setAssignment({
+        receipt: context?.errorsLoading ? undefined : arm(values[RECEIPT_FLAG]),
+        questions: context?.errorsLoading ? undefined : arm(values[SIMPLE_QUESTIONS_FLAG]),
         mini: arm(mini),
         first: arm(first),
         drag: context?.errorsLoading ? undefined : arm(values[DRAG_REPLY_FLAG]),

@@ -1,0 +1,48 @@
+.subtitle { margin: 8px auto 0; text-align:center; font-size:clamp(14px,3.5vw,16px); line-height:1.35; color:#596e7e; }
+.cards {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(8px,2vw,12px);
+  margin-top:18px; text-align:center; color:#546879; line-height:1.2;
+  container-type:inline-size;
+}
+.card {
+  padding:10px 4px 12px; background:#fdf9ef; border-radius:17px;
+  box-shadow:inset 0 0 0 1px #e4dfd4; font-size:clamp(13px,4cqw,17px);
+}
+.card:last-child { background:linear-gradient(#effbf2,#e7faed); box-shadow:inset 0 0 0 2px #18634a; }
+.art {
+  display:block; width:90%; max-height:112px; margin:0 auto 5px;
+  mask-image: radial-gradient(ellipse 69% 68%,black 78%,transparent 100%);
+}
+.card h2, .card strong, .perks { color:#572e17; font-weight:800; font-family:"Nunito",sans-serif; }
+.card h2 { font-size:clamp(12px,4.65cqw,20px); }
+.card strong { display:block; font-size:clamp(32px,11cqw,46px); line-height:1.1; margin:5px auto 1px; letter-spacing:-.04em; }
+.card:last-child strong { color:#095b2b; }
+.card small { display:block; margin-top:4px; font-size:.76em; }
+.perks { margin:10px auto 0; width:fit-content; text-align:left; font-size:clamp(14px,3.7vw,17px); line-height:1.35; }
+.perks li { display:flex; align-items:center; gap:10px; }
+.perks li + li { margin-top:6px; }
+.perks svg { width:20px; height:20px; flex:none; color:#20674f; stroke-width:3.25; }
+.paw { transform-origin: 806px 794px; }
+@media (prefers-reduced-motion:no-preference) {
+  .paw { animation:swipe 2.1s ease-in-out infinite; }
+  .feed { animation:scrollLessons 8.4s infinite; }
+}
+@keyframes swipe {
+  0%, 12%, 76%, 100% { transform:rotate(-5deg); }
+  22% { transform:translateX(-24px) rotate(-3deg); }
+  41% { transform:translateX(-24px) rotate(31deg); }
+  52% { transform:translateX(50px) rotate(29deg); }
+}
+/* Each swipe advances one card, easing to a stop after the paw lifts. */
+@keyframes scrollLessons {
+  0%,5% { transform:translateY(0); animation-timing-function:ease-out; }
+  15%,30% { transform:translateY(-320px); animation-timing-function:ease-out; }
+  40%,55% { transform:translateY(-640px); animation-timing-function:ease-out; }
+  65%,80% { transform:translateY(-960px); animation-timing-function:ease-out; }
+  90%,100% { transform:translateY(-1280px); }
+}
+@media(max-height:740px) {
+  .art { max-height:82px; }
+  .cards,.perks { margin-top:10px; }
+  .card { padding-block:7px; }
+}
