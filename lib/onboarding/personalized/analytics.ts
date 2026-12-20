@@ -102,6 +102,8 @@ const ALLOWED_KEYS = new Set([
   "quiet_hours_default",
   "mode",
   "onboarding_variant",
+  "$feature/onboarding-paywall-receipt",
+  "$feature/simpler-onboarding-questions",
   "$feature/mini-lesson-onboarding",
   "$feature/first-level-test",
   "first_level_variant",

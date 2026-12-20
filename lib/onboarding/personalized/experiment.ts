@@ -1,3 +1,5 @@
+export const RECEIPT_FLAG = "onboarding-paywall-receipt";
+export const SIMPLE_QUESTIONS_FLAG = "simpler-onboarding-questions";
 export const MINI_LESSON_ONBOARDING_FLAG = "mini-lesson-onboarding";
 export type OnboardingVariant = "control" | "test";
 /** Only the explicit experiment variant enables the new flow. */

@@ -10,6 +10,7 @@ import {useIslandMotion} from "./IslandMotion";
 import { LessonRecap } from "./firstLesson/LessonRecap";
 import { LessonMission } from "./firstLesson/LessonMission";
 import {LessonIntroImage} from "./firstLesson/LessonIntroImage";
+import { ChatIdentity, ChatMessages, TranslationToggles, useChatVoice } from "./firstLesson/ChatMessages";
 import chatStyles from "./firstLesson/LessonChat.module.css";
 import { ChatSituation } from "./firstLesson/ChatSituation";
 import { curriculumProgress } from "@/lib/onboarding/personalized/firstLesson/lessonProgress";
@@ -36,7 +37,7 @@ import { selectFirstLesson } from "@/lib/onboarding/personalized/firstLesson/sel
 import { EMPTY_FIRST_LESSON, LESSON_XP_TOTAL, type FirstLessonProgress, type LessonPhase, type LessonPhrase, type LessonXpKey, type SpeakingAttempt, type AuthoredLesson } from "@/lib/onboarding/personalized/firstLesson/types";
 import type { StepProps } from "./stepTypes";
 import { CARD_BORDER, GREEN, MUTED, NAVY, PrimaryButton, SecondaryButton, SKY_PALE, StepFrame, TextButton } from "./ui";
-import { AudioButton, BuildSentence, Feedback, SentenceBreakdown, hasWordBreakdown, MatchWords, MeaningQuiz, RouteIcon, WordCard, say } from "./firstLesson/LessonActivities";
+import { AudioButton, BuildSentence, Feedback, SentenceBreakdown, hasWordBreakdown, MatchWords, MeaningQuiz, RouteIcon, WordCard } from "./firstLesson/LessonActivities";
 
 const PHASES: LessonPhase[] = ["intro", "vocabulary", "teach_first", "beginner_match", "beginner_recall", "recognize", "teach_second", "meaning", "listen", "frame", "supported", "build", "transfer", "baseline", "prepare", "chat", "follow_up", "discussion", "short_question", "note", "complete"];
 const HEADINGS: Partial<Record<LessonPhase, [string, string]>> = {
@@ -119,6 +120,25 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     return !lesson.template || (p !== "teach_second" && !(teaching.length === 0 && ["teach_first", "recognize"].includes(p)) && !(teaching.length <= 1 && ["meaning", "listen"].includes(p)));
   });
   const failAudio = () => setAudioUnavailable(true);
+  const chatVoice = useChatVoice(failAudio);
+  const chatPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!chatting || !sentReplyId || typing) return;
+    const frame = requestAnimationFrame(() => {
+      chatPanel.current?.scrollIntoView({
+        block: "nearest",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [chatting, phase, sentReplyId, typing]);
+  const [showEnglish, setShowEnglish] = useState(false);
+  const [showPinyin, setShowPinyin] = useState(false);
+  const leaveChat = () => {
+    chatVoice.stop();
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    setTyping(false);
+  };
   const save = (patch: Partial<FirstLessonProgress>, xpKey?: LessonXpKey) => {
     const previous = progressRef.current;
     let value = { ...previous, ...patch };
@@ -126,7 +146,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     progressRef.current = value; setProgress(value); update({ firstLesson: value });
     const delta = lessonXpTotal(value) - lessonXpTotal(previous);
     if (delta > 0) {
-      cue?.("stamp");
+      if (patch.phase !== "complete") cue?.("stamp");
       setXpBurst(delta); if (xpTimer.current) clearTimeout(xpTimer.current);
       xpTimer.current = setTimeout(() => setXpBurst(0), 1600);
       track(ONBOARDING_EVENTS.firstLessonXp, { lesson_id: lesson.id, xp_key: xpKey, xp_total: lessonXpTotal(value) });
@@ -134,6 +154,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     return value;
   };
   const go = (phase: LessonPhase, patch: Partial<FirstLessonProgress> = {}, xpKey?: LessonXpKey) => {
+    if (chatting) leaveChat();
     if (!phases.includes(phase) && phase !== "revisit") {
       const index = PHASES.indexOf(phase); phase = phases.find(p => PHASES.indexOf(p)>index) ?? "complete";
     }
@@ -168,12 +189,15 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     };
   }, []);
   const finish = () => {
+    if (chatting) leaveChat();
     if (progressRef.current.completedAt) { save({ phase: "complete" }); return; }
     if (staged && !progressRef.current.selectedDrinkId) { go("chat"); return; }
     if (lesson.curriculum?.followUp && !progressRef.current.followUpReplyId) { go("follow_up"); return; }
     if (lesson.curriculum?.afterChat && !progressRef.current.shortQuestionComplete) { go("short_question"); return; }
     if (lesson.curriculum?.discussion && !progressRef.current.discussionReplyId) { go("discussion"); return; }
     if (lesson.curriculum && !staged && progressRef.current.phase !== "note") { go("note"); return; }
+    // The non-island ScoreCelebration already plays its own sound.
+    if (graphics) cue?.("fairyDust");
     setCelebration(n=>n+1);
     const completed = save({ phase: "complete", completedAt: new Date().toISOString() }, "exchange");
     track(ONBOARDING_EVENTS.firstLessonCompleted, { lesson_id: lesson.id, xp_total: lessonXpTotal(completed), speaking_path: completed.speakingPath, used_alternative: completed.usedAlternative });
@@ -183,9 +207,10 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     if (!choice || choice !== activeChat.expectedChoiceId) return;
     const sent=phase==="follow_up"?progressRef.current.followUpReplyId:phase==="discussion"?progressRef.current.discussionReplyId:progressRef.current.selectedDrinkId;
     if(sent)return;
+    chatVoice.stop();
     celebrateCorrectAnswer();
     save(phase === "follow_up" ? { followUpReplyId: choice } : phase === "discussion" ? { discussionReplyId: choice } : { selectedDrinkId: choice }); setTyping(true);
-    typingTimer.current = setTimeout(() => { if (alive.current) { setTyping(false); const reply = activeChat.responses[choice]; if (reply) say(reply.hanzi, failAudio); } }, 850);
+    typingTimer.current = setTimeout(() => { if (alive.current) { setTyping(false); const reply = activeChat.responses[choice]; if (reply) chatVoice.play("response",reply); } }, 850);
   };
   const evaluate = async (blob: Blob, attemptKind: "baseline" | "coach" | "chat") => {
     if (!alive.current) return;
@@ -234,7 +259,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
     if (starting.current || recorder.current || busy) return;
     if (attemptKind !== "chat" && progressRef.current.baseline && progressRef.current.coachRetries >= 2) return;
     if (attemptKind === "chat" && !validateChoice()) return;
-    stopTextToSpeech();
+    if (attemptKind === "chat") chatVoice.stop(); else stopTextToSpeech();
     const request = ++captureRequest.current;
     starting.current = true; setBusy(true); setStatus("Getting your microphone ready…"); setKind(attemptKind);
     try {
@@ -328,7 +353,16 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       }
     `}</style>
     <StepFrame hideTitle={writingTask || chatting || (phase === "note" && lesson.id.startsWith("likes-"))} compact={chatting || (phase === "frame" && Boolean(lesson.curriculum))} key={phase === "frame" && conceptStep ? `${phase}:${conceptStep.id}` : phase} title={title} subtitle={chatting || writingTask || (cue && phase === "intro") ? undefined : subtitle} onBack={null} header={<div ref={heading} tabIndex={-1} className="outline-none">
-        <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold" style={{ color: MUTED }}><button type="button" disabled={recording || busy} onClick={() => { if (phase === "intro") back?.(); else if (phase === "frame" && conceptIndex > 0) save({grammarIndex:conceptIndex-1,grammarStepId:conceptSteps[conceptIndex-1].id}); else if (phase === "short_question" && afterChatIndex > 0) save({afterChatStepId:afterChatSteps[afterChatIndex-1].id}); else { const index = phases.indexOf(phase); go(phases[Math.max(0, index - 1)]); } }} aria-label={phase === "intro" ? "Back to your plan" : "Previous lesson step"} className="flex min-h-11 items-center gap-1"><ChevronLeft size={16} aria-hidden />Back</button><span>{phase === "complete" ? "Complete" : chatting ? "Chat with Huahua" : "Your first lesson"}</span><span data-testid="lesson-xp" key={graphics?xp:0}>{xp} / {LESSON_XP_TOTAL} XP</span></div>
+        <div className={chatting ? chatStyles.header : "mb-2 flex items-center justify-between gap-3 text-xs font-semibold"} style={{ color: MUTED }}><button type="button" disabled={recording || busy} onClick={() => { if (phase === "intro") back?.(); else if (phase === "frame" && conceptIndex > 0) save({grammarIndex:conceptIndex-1,grammarStepId:conceptSteps[conceptIndex-1].id}); else if (phase === "short_question" && afterChatIndex > 0) save({afterChatStepId:afterChatSteps[afterChatIndex-1].id}); else { const index = phases.indexOf(phase); go(phases[Math.max(0, index - 1)]); } }} aria-label={phase === "intro" ? "Back to your plan" : "Previous lesson step"} className="flex min-h-11 items-center gap-1"><ChevronLeft size={chatting ? 22 : 16} aria-hidden />{!chatting&&"Back"}</button>
+        {chatting ? <>
+          <ChatIdentity count={staged && !shortCourse && lesson.curriculum?.followUp ? (phase==="follow_up"?2:1) : undefined}/>
+          <TranslationToggles
+            english={showEnglish} pinyin={showPinyin}
+            toggleEnglish={()=>setShowEnglish(v=>!v)}
+            togglePinyin={()=>setShowPinyin(v=>!v)}
+          />
+        </> : <span>{phase === "complete" ? "Complete" : "Your first lesson"}</span>}
+        <span data-testid="lesson-xp" key={graphics?xp:0}>{xp} / {LESSON_XP_TOTAL} XP</span></div>
         {!cue&&<div role="progressbar" aria-label="Lesson progress" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} className={`${chatting ? "mb-4" : "mb-5"} h-2 overflow-hidden rounded-full`} style={{ background: "#E7F0F6" }}><div className="h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-500" style={{ background: GREEN, transform: `scaleX(${percentage / 100})` }} /></div>}
       </div>}>
       {xpBurst > 0 && <p role="status" className="mb-3 text-center text-sm font-bold motion-safe:animate-bounce" style={{ color: GREEN }}>+{xpBurst} XP</p>}
@@ -363,7 +397,7 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       {phase === "vocabulary" && lesson.curriculum && <VocabularyLesson matching={lesson.curriculum.vocabularyMatching!==false} groups={lesson.curriculum.vocabularyGroups} words={lesson.match} progress={progress} previouslyKnown={vocabularyEvidence(answers).known} onSave={save} onComplete={()=>go("frame",{},"meaning")} onMistake={mistake} onUnavailable={failAudio}/>}
       {phase === "meaning" && <MatchWords pairs={lesson.match} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>go("listen",{},"meaning")}/>}
       {phase === "listen" && <MeaningQuiz pairs={quizPairs} targetIndex={Math.min(1,lesson.match.length-1)} listening={!audioUnavailable} silent={audioUnavailable} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("frame")} />}
-      {phase === "frame" && (lesson.curriculum ? <GrammarPractice ensureSession={ensureSession} vocabularySteps={progress.vocabularySteps} onVocabularyProgress={(id,value)=>save({vocabularySteps:{...progressRef.current.vocabularySteps,[id]:value}})} knownWordIds={progress.vocabularyKnownIds} writingContext={{dragReplyVariant:answers.dragReplyVariant??"control",tier:lesson.template?.tier??4,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}} initialStepId={progress.grammarStepId} onProgress={(grammarIndex,grammarStepId)=>save({grammarIndex,grammarStepId})} curriculum={lesson.curriculum} responses={progress.writingResponses} onResponse={(id,text)=>save({writingResponses:{...progressRef.current.writingResponses,[id]:text}})} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>{ if(staged){save({},"build");go("chat",{speakingPath:"skipped"},"speaking");say(lesson.chat.huahua.hanzi,failAudio);}else if(lesson.curriculum?.pronunciation===false){save({},"build");go("prepare",{speakingPath:"skipped"},"speaking");}else go("baseline",{},"build");}}/> : <>
+      {phase === "frame" && (lesson.curriculum ? <GrammarPractice ensureSession={ensureSession} vocabularySteps={progress.vocabularySteps} onVocabularyProgress={(id,value)=>save({vocabularySteps:{...progressRef.current.vocabularySteps,[id]:value}})} knownWordIds={progress.vocabularyKnownIds} writingContext={{dragReplyVariant:answers.dragReplyVariant??"control",tier:lesson.template?.tier??4,goal:answers.goal.primary??"other",variant:progress.coursePlacement?.variant??0,interestKeys:answers.interests.keys,lessonId:lesson.id}} initialStepId={progress.grammarStepId} onProgress={(grammarIndex,grammarStepId)=>save({grammarIndex,grammarStepId})} curriculum={lesson.curriculum} responses={progress.writingResponses} onResponse={(id,text)=>save({writingResponses:{...progressRef.current.writingResponses,[id]:text}})} onMistake={mistake} onUnavailable={failAudio} onComplete={()=>{ if(staged){save({},"build");go("chat",{speakingPath:"skipped"},"speaking");chatVoice.play("question",lesson.chat.huahua);}else if(lesson.curriculum?.pronunciation===false){save({},"build");go("prepare",{speakingPath:"skipped"},"speaking");}else go("baseline",{},"build");}}/> : <>
         <p className="mb-4 rounded-2xl p-4 text-sm leading-relaxed" style={{background:SKY_PALE,color:NAVY}}>{lesson.skill}</p><SentenceBreakdown words={lesson.sentenceWords} sentence={lesson.transferBuild.result} onUnavailable={failAudio} />
         <PrimaryButton mobileSticky className="mt-6" onClick={() => go("supported")}>{simplePhrase ? "Practice using it" : "Try building it"}</PrimaryButton>
       </>)}
@@ -385,50 +419,28 @@ function LessonPlayer({ state, update, next, back, track, ensureSession, lessonO
       </>)}
       {phase === "build" && <BuildSentence prompt={lesson.build} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("transfer")} />}
       {phase === "transfer" && <BuildSentence prompt={lesson.transferBuild} supported options={lesson.match} onMistake={mistake} onUnavailable={failAudio} onComplete={() => go("baseline", {}, "build")} />}
-      {phase === "prepare" && <PrepareMessage lesson={lesson} onMistake={mistake} onUnavailable={failAudio} onContinue={()=>{setChoice(null);go("chat");say(lesson.chat.huahua.hanzi,failAudio);}}/>}
-      {chatting && <div data-testid="lesson-chat" className={chatStyles.chat}>
-        {staged && !shortCourse && <p className="mb-3 text-sm font-semibold" style={{color:GREEN}} data-testid="chat-message-count">Message {phase === "follow_up" ? 2 : 1} of 2</p>}
-        {staged && phase === "follow_up" && progress.selectedDrinkId && <div className="mb-4" data-testid="chat-first-message"><Bubble mine phrase={lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId)!}/></div>}
-        {lesson.template && <ChatSituation mission={activeChat.mission} fallback={phase === "discussion" ? "Acknowledge Huahua’s concern and explain a balanced response." : lesson.template.scene}/>}
-        {phase === "discussion" && <div className="mb-3 rounded-xl px-3 py-2" style={{background:SKY_PALE}}><p className="text-xs font-bold" style={{color:MUTED}}>Your first point</p><p className="mt-1 text-sm" lang="zh-CN">{(lesson.chat.choices.find(p=>p.id===progress.selectedDrinkId) ?? lesson.chat.choices[1]).hanzi}</p></div>}
-        {!staged && phase === "follow_up" && !sentReplyId && <section className={chatStyles.emptyChat} aria-label="Empty conversation with Huahua" data-testid="chat-empty">
-          <div className={chatStyles.emptyChatHeader}>
-            <span className={chatStyles.emptyChatAvatar} aria-hidden>H</span>
-            <span>Huahua</span>
-          </div>
-          <div className={chatStyles.emptyChatSpace} />
-        </section>}
-        {(phase !== "follow_up" || staged) && <>
-        <div className="mb-2 flex items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{background:"#E9DFD1",color:NAVY}} aria-hidden>H</span>
-          <p className="text-sm font-bold">Huahua</p>
-        </div>
-        <div className={chatStyles.question} data-testid="chat-question">
-          <div className="min-w-0">
-            <p className="text-xl font-bold leading-snug sm:text-2xl" lang="zh-CN">{activeChat.huahua.hanzi}</p>
-            <p className="mt-1 text-sm leading-relaxed" style={{color:MUTED}}>{activeChat.huahua.pinyin}</p>
-            <p className="mt-1 text-sm leading-relaxed">{activeChat.huahua.meaning}</p>
-          </div>
-          <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{color:GREEN,outlineColor:GREEN}} aria-label={`Replay question: ${activeChat.huahua.hanzi}`} onClick={()=>say(activeChat.huahua.hanzi,failAudio)}><Volume2 size={23} aria-hidden/></button>
-        </div>
-        </>}
-        {sentReplyId ? <div className="mt-3">
-          <Bubble mine phrase={activeChat.choices.find(p=>p.id===sentReplyId)!}/>
-          <p className="text-right text-xs" style={{color:MUTED}}>Delivered</p>
-          {typing ? <p role="status" className="mt-3 text-sm" style={{color:MUTED}}>Huahua is typing…</p> : <Bubble phrase={activeChat.responses[sentReplyId]}/>}
-        </div> : <>
+      {phase === "prepare" && <PrepareMessage lesson={lesson} onMistake={mistake} onUnavailable={failAudio} onContinue={()=>{setChoice(null);go("chat");chatVoice.play("question",lesson.chat.huahua);}}/>}
+      {chatting && <div ref={chatPanel} data-testid="lesson-chat" className={chatStyles.chat}>
+        <ChatMessages
+          previous={phase!=="chat" && progress.selectedDrinkId && (staged || phase==="discussion") ? {turn:lesson.chat,replyId:progress.selectedDrinkId} : undefined}
+          turn={activeChat} question={phase!=="follow_up" || staged} replyId={sentReplyId}
+          typing={typing} voice={chatVoice} disabled={busy||recording||typing} english={showEnglish} pinyin={showPinyin}
+        />
+        {!sentReplyId && <>
+          {lesson.template && <ChatSituation mission={activeChat.mission} fallback={phase === "discussion" ? "Acknowledge Huahua’s concern and explain a balanced response." : lesson.template.scene}/>}
           <p className="sr-only" id="chat-replies-label">Choose your reply</p>
           <div role="group" aria-labelledby="chat-replies-label" data-testid="chat-replies" className={`${chatStyles.choices} ${activeChat.choices.every(p=>p.hanzi.length<=12) ? chatStyles.shortChoices : ""}`}>
-            {activeChat.choices.map(p=><button key={p.id} type="button" disabled={busy||recording} aria-pressed={choice===p.id} data-testid={`lesson-choice-${p.id}`} onClick={()=>{setChoice(p.id);setChatError(false);}} className={chatStyles.choice} style={{borderColor:choice===p.id?GREEN:CARD_BORDER,background:choice===p.id?"#EFF7F2":"white",color:NAVY,outlineColor:GREEN}}>
-              <span className="block text-lg font-bold leading-snug sm:text-xl" lang="zh-CN">{p.hanzi}</span>
-              <span className="mt-1 block text-xs leading-relaxed sm:text-sm" style={{color:MUTED}}>{p.pinyin}</span>
+            {activeChat.choices.map(p=><button key={p.id} type="button" disabled={busy||recording} aria-pressed={choice===p.id} data-testid={`lesson-choice-${p.id}`} onClick={()=>{setChoice(p.id);setChatError(false);}} className={chatStyles.choice}>
+              <span lang="zh-CN">{p.hanzi}</span>
+              {showPinyin && <span className="mt-1 block text-xs leading-relaxed sm:text-sm" style={{color:MUTED}}>{p.pinyin}</span>}
+              {showEnglish && <span className="mt-1 block text-xs leading-relaxed sm:text-sm" style={{color:MUTED}}>{p.meaning}</span>}
             </button>)}
           </div>
         </>}
         {chatError && <Feedback>That is a valid Mandarin reply meaning “{activeChat.choices.find(p=>p.id===choice)?.meaning}”. {activeChat.mission?.task ?? lesson.mission} Choose the reply that expresses that intention.</Feedback>}
-        {sentReplyId ? <PrimaryButton className="mt-4" disabled={typing} mobileSticky data-testid="lesson-chat-finish" onClick={()=>(phase==="chat" && lesson.curriculum?.followUp ? go("follow_up") : phase==="chat" && !staged && progress.mistakes?.length ? go("revisit") : finish())}>{phase==="chat" && lesson.curriculum?.followUp ? (staged ? "Continue the conversation" : "Now ask Huahua") : lesson.curriculum?.afterChat && phase==="follow_up" ? "Learn the shorter question" : phase==="chat" && lesson.curriculum?.discussion ? "Hear another perspective" : "Finish my lesson"}</PrimaryButton> : <div className="mt-4">
+        {sentReplyId ? <PrimaryButton className="mt-4 !rounded-full" disabled={typing} mobileSticky data-testid="lesson-chat-finish" onClick={()=>(phase==="chat" && lesson.curriculum?.followUp ? go("follow_up") : phase==="chat" && !staged && progress.mistakes?.length ? go("revisit") : finish())}>{phase==="chat" && lesson.curriculum?.followUp ? (staged ? "Continue the conversation" : "Now ask Huahua") : lesson.curriculum?.afterChat && phase==="follow_up" ? "Learn the shorter question" : phase==="chat" && lesson.curriculum?.discussion ? "Hear another perspective" : "Finish my lesson"}</PrimaryButton> : <div className={chatStyles.composer}>
           {speaker("chat","Say & send",false,!choice)}
-          <TextButton className="mt-1 w-full" data-testid="lesson-chat-skip-speak" disabled={!choice||busy||recording} onClick={()=>{if(validateChoice())deliver();}}>Send without speaking</TextButton>
+          <TextButton className={chatStyles.send} data-testid="lesson-chat-skip-speak" disabled={!choice||busy||recording} onClick={()=>{if(validateChoice())deliver();}}>Send without speaking</TextButton>
         </div>}
       </div>}
       {phase === "revisit" && (lesson.template && !lesson.match.some(p=>progress.mistakes?.includes(p.id)) ? <BuildSentence prompt={lesson.transferBuild} supported onMistake={mistake} onUnavailable={failAudio} onComplete={finish}/> : <MeaningQuiz pairs={quizPairs} targetIndex={Math.max(0,lesson.match.findIndex(p=>progress.mistakes?.includes(p.id)))} silent onMistake={mistake} onUnavailable={failAudio} onComplete={finish}/>)}

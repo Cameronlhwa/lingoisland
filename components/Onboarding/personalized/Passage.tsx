@@ -22,6 +22,7 @@ import {
   Compass,
   Clock3,
 } from "lucide-react";
+import { playCelebrationSound, stopCelebrationSound } from "@/lib/pronunciation/celebration";
 import { Fishing } from "./Fishing";
 import { getInterest, goalLabel } from "@/lib/onboarding/personalized/goals";
 import {
@@ -169,15 +170,18 @@ export function Passage({ step, navReady, answers, back, progress, children }: P
       audio.current = null;
     };
   }, []);
+  useEffect(() => {
+    if (step === "first_lesson" && !muted) return stopCelebrationSound;
+  }, [step, muted]);
   const play = useCallback(
     (cue: Cue) => {
-      if (
-        muted ||
-        document.hidden ||
-        !audio.current ||
-        audio.current.state !== "running"
-      )
+      if (muted || document.hidden) return;
+      // FirstLessonStep unlocks and preloads this effect on pointer down.
+      if (lesson && cue === "fairyDust") {
+        void playCelebrationSound();
         return;
+      }
+      if (!audio.current || audio.current.state !== "running") return;
       try {
         if (cue === "fairyDust") {
           if (!dust.current) return;
@@ -196,7 +200,7 @@ export function Passage({ step, navReady, answers, back, progress, children }: P
         } else effect(audio.current, cue);
       } catch {}
     },
-    [muted, stopDust],
+    [lesson, muted, stopDust],
   );
   useEffect(() => {
     if (previous.current !== step) {

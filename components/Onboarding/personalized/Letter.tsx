@@ -14,7 +14,9 @@ import s from "./Letter.module.css";
 // The hand stamp lands on the actual piece of stationery. The imprint stays
 // on the page when the handle comes back up.
 export const POSTMARK_MS = 840;
-export const TAKEOFF_MS = POSTMARK_MS + 1930;
+export const SPIN_MS = POSTMARK_MS + 720;
+export const BURST_MS = POSTMARK_MS + 1560;
+export const TAKEOFF_MS = POSTMARK_MS + 2930;
 export const PLAN_REVEAL_MS = TAKEOFF_MS + 260;
 
 function ConfirmationSeal({
@@ -237,12 +239,14 @@ export function Letter({
   );
 }
 
-// This layer spans both screens. Only the paper's bounds travel with it, never the name.
+// This layer spans both screens. Use the signed name only for the local reveal.
 export function LetterFlight({
   origin,
+  name,
   onFinish,
 }: {
   origin: DOMRect;
+  name: string | null;
   onFinish: () => void;
 }) {
   useEffect(() => {
@@ -259,6 +263,9 @@ export function LetterFlight({
   }, [onFinish]);
   const style = {
     "--postmark": POSTMARK_MS + "ms",
+    "--spin": SPIN_MS + "ms",
+    "--burst": BURST_MS + "ms",
+    "--takeoff": TAKEOFF_MS + "ms",
     "--reveal": PLAN_REVEAL_MS + "ms",
     "--left": origin.x + "px",
     "--top": origin.y + "px",
@@ -284,18 +291,49 @@ export function LetterFlight({
           <IslandPostmark />
         </div>
       </div>
+      <div className={s.orbit} />
+      <div className={s.halo} />
       <div className={s.mail} data-testid="sealed-envelope">
-        <div className={s.pocket} />
-        <div className={s.flap} />
-        <div className={s.wax}>
-          <ConfirmationSeal />
+        <div className={s.reverse}>
+          <div className={s.postage}>
+            <span />
+            <IslandPostmark />
+          </div>
         </div>
-        <div className={s.burst}>
-          {Array.from({ length: 10 }, (_, i) => (
-            <i key={i} style={{ rotate: i * 36 + "deg" }} />
-          ))}
+        <div className={s.face}>
+          <div className={s.pocket} />
+          <div className={s.flap} />
+          <div className={s.wax}>
+            <ConfirmationSeal />
+          </div>
+          <div className={s.burst}>
+            {Array.from({ length: 10 }, (_, i) => (
+              <i key={i} style={{ rotate: i * 36 + "deg" }} />
+            ))}
+          </div>
         </div>
       </div>
+      <div className={s.stars}>
+        {Array.from({ length: 24 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              rotate: i * 15 + 8 + "deg",
+              "--travel": 58 + ((i * 13) % 43) + "%",
+              "--lag": (i * 37) % 105 + "ms",
+            } as CSSProperties}
+          />
+        ))}
+      </div>
+      {name && (
+        <div
+          className={s.recipient}
+          style={{ fontFamily: FONT_DISPLAY }}
+          data-testid="letter-recipient"
+        >
+          For <bdi>{name}</bdi>
+        </div>
+      )}
       <svg className={s.foam} viewBox="0 0 500 70" preserveAspectRatio="none">
         <path
           fill="#e1f7f5"

@@ -170,7 +170,8 @@ for(const tier of [3,4,5,6] as const)test(`level ${tier}: both sentence tasks an
     }
     expect(targets).toHaveLength(3);for(const target of targets)expect(target).toContain(speakingSentence.hanzi.replace(/[，。！？、\s]/g,""));
     await page.screenshot({path:"/tmp/lingo-record-warmup/graded-mobile.png",fullPage:true});
-    await page.getByRole("button",{name:"Try my own reply",exact:true}).click();
+    await page.getByRole("button",{name:"See results",exact:true}).click();
+    await page.getByRole("button",{name:"Continue",exact:true}).click();
     await page.reload();await expect(page.getByTestId("writing-answer")).toBeVisible();
     await expect(warmup).toHaveCount(0);
    }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useSimpleQuestions } from "./OnboardingExperiment";
+
 import { useEffect, useRef, useState } from "react";
 import { ONBOARDING_EVENTS } from "@/lib/onboarding/personalized/analytics";
 import { isBeginnerPath } from "@/lib/onboarding/personalized/flow";
@@ -29,37 +31,68 @@ const INPUT =
   "w-full min-h-[48px] rounded-xl border bg-white px-4 py-3 text-[15px] focus:outline-none focus-visible:ring-2";
 const LIMIT_MESSAGE = "Pick your top two. Tap one to remove it first.";
 
+const shortAnswers: Partial<Record<string, string>> = {
+  not_started: "I haven’t started",
+  as_a_kid: "As a child",
+  want_to_improve: "I just want to improve",
+  cant_keep_going: "I get stuck after hello",
+  stay_quiet: "I stay quiet",
+  rely_on_translator: "I need a translator",
+  missing_opportunities: "I miss work opportunities",
+  lost_in_class: "I get lost in class",
+  hard_to_connect: "I struggle to talk to classmates",
+  exam_pressure: "I have an exam or deadline",
+  understand_cant_reply: "I understand but can’t reply",
+  family_switches: "My family switches to English",
+  limited_with_elders: "I struggle to talk to older relatives",
+  feel_disconnected: "I feel far from my roots",
+  point_and_gesture: "I point or use English",
+  cant_talk_locals: "I can’t chat with locals",
+  worried_get_around: "Getting around worries me",
+  cant_follow_shows: "I need subtitles",
+  ongoing: "Every week",
+  no_date: "No set date",
+  not_relevant: "Lessons don’t fit my needs",
+  freeze_speaking: "I freeze when speaking",
+  no_practice: "No one to practice with",
+  seems_too_hard: "Mandarin seems too hard",
+  dont_know_where_start: "I don’t know where to start",
+  apps_felt_like_games: "Apps felt like games",
+};
+
 export function ExperienceStep({ state, update, next, back, progress, track }: StepProps) {
+  const simple = useSimpleQuestions();
   const selected = state.answers.experience.key;
+  function submit(choice: NonNullable<typeof selected>) {
+    track(ONBOARDING_EVENTS.experienceSelected, { experience: choice });
+    next(simple ? { experience: { key: choice } } : undefined);
+  }
   return (
-    <StepFrame title="How long have you been learning Mandarin?" subtitle="Your best guess is fine." progress={progress} onBack={back}>
+    <StepFrame title={simple ? "How long have you studied Mandarin?" : "How long have you been learning Mandarin?"} subtitle={simple ? undefined : "Your best guess is fine."} progress={progress} onBack={back}>
       <div role="group" aria-labelledby="onboarding-step-title" className="grid gap-2.5 sm:grid-cols-2">
         {EXPERIENCE_OPTIONS.map((option) => (
           <OptionCard
             key={option.key}
             testId={`experience-${option.key}`}
             selected={selected === option.key}
-            onSelect={() => update({ experience: { key: option.key } })}
-            title={option.label}
+            onSelect={() => simple ? submit(option.key) : update({ experience: { key: option.key } })}
+            title={simple ? shortAnswers[option.key] ?? option.label : option.label}
           />
         ))}
       </div>
-      <PrimaryButton mobileSticky
-        className="mt-8"
-        disabled={!selected}
-        data-testid="continue"
-        onClick={() => {
-          track(ONBOARDING_EVENTS.experienceSelected, { experience: selected });
-          next();
-        }}
-      >
-        Continue
-      </PrimaryButton>
+      {!simple && (
+        <PrimaryButton mobileSticky className="mt-8" disabled={!selected} data-testid="continue"
+          onClick={() => { if (selected) submit(selected); }}
+        >
+          Continue
+        </PrimaryButton>
+      )}
     </StepFrame>
   );
 }
 
 export function UsingPainStep({ state, update, next, back, progress }: StepProps) {
+  const simple = useSimpleQuestions();
   const goal = state.answers.goal.primary;
   const { keys, timing, upcomingText } = state.answers.usingPain;
   const customText = state.answers.usingPain.customText ?? null;
@@ -86,7 +119,7 @@ export function UsingPainStep({ state, update, next, back, progress }: StepProps
   };
 
   return (
-    <StepFrame title={usingPainTitle(goal)} subtitle="Pick up to two." progress={progress} onBack={back}>
+    <StepFrame title={simple ? "What happens when you use Mandarin?" : usingPainTitle(goal)} subtitle="Pick up to two." progress={progress} onBack={back}>
       <div role="group" aria-labelledby="onboarding-step-title" className="grid gap-2.5">
         {options.map((option) => (
           <OptionCard
@@ -95,7 +128,7 @@ export function UsingPainStep({ state, update, next, back, progress }: StepProps
             testId={`pain-${option.key}`}
             selected={keys.includes(option.key)}
             onSelect={() => toggle(option.key)}
-            title={option.label}
+            title={simple ? shortAnswers[option.key] ?? option.label : option.label}
           />
         ))}
       </div>
@@ -126,27 +159,35 @@ export function UsingPainStep({ state, update, next, back, progress }: StepProps
 }
 
 export function TimingStep({state, update, next, back, progress, track}: StepProps) {
+  const simple = useSimpleQuestions();
   const answer = state.answers.usingPain;
+  function submit(choice: NonNullable<typeof answer.timing>) {
+    track(ONBOARDING_EVENTS.usingPainSelected, { pains: answer.keys, timing: choice, has_upcoming_text: false, has_custom_pain: Boolean(answer.customText) });
+    next({ usingPain: { ...answer, timing: choice, upcomingText: null } });
+  }
   return (
-    <StepFrame title="When’s the next time you’ll need it?" progress={progress} onBack={back}>
+    <StepFrame title={simple ? "When will you need Mandarin?" : "When’s the next time you’ll need it?"} progress={progress} onBack={back}>
       <div role="group" aria-labelledby="onboarding-step-title" className="grid gap-2.5">
         {TIMING_OPTIONS.map(option => (
           <OptionCard key={option.key} compact testId={`timing-${option.key}`}
             selected={answer.timing === option.key}
-            onSelect={() => update({usingPain:{...answer,timing:option.key,upcomingText:null}})}
-            title={option.label} />
+            onSelect={() => simple ? submit(option.key) : update({usingPain:{...answer,timing:option.key,upcomingText:null}})}
+            title={simple ? shortAnswers[option.key] ?? option.label : option.label} />
         ))}
       </div>
-      <PrimaryButton mobileSticky className="mt-8" disabled={!answer.timing} data-testid="continue" onClick={()=>{
-        if(!answer.timing)return;
-        track(ONBOARDING_EVENTS.usingPainSelected,{pains:answer.keys,timing:answer.timing,has_upcoming_text:false,has_custom_pain:Boolean(answer.customText)});
-        next({usingPain:{...answer,upcomingText:null}});
-      }}>Continue</PrimaryButton>
+      {!simple && (
+        <PrimaryButton mobileSticky className="mt-8" disabled={!answer.timing} data-testid="continue"
+          onClick={() => { if (answer.timing) submit(answer.timing); }}
+        >
+          Continue
+        </PrimaryButton>
+      )}
     </StepFrame>
   );
 }
 
 export function LearningPainStep({ state, update, next, back, progress, track }: StepProps) {
+  const simple = useSimpleQuestions();
   const beginner = isBeginnerPath(state.answers);
   const { keys, hesitations } = state.answers.learningPain;
   const [error, setError] = useState<string | null>(null);
@@ -176,8 +217,8 @@ export function LearningPainStep({ state, update, next, back, progress, track }:
 
   return (
     <StepFrame
-      title={beginner ? "What\u2019s held you back from starting?" : "What\u2019s been hardest about learning so far?"}
-      subtitle={beginner ? "Pick up to two. Lots of people feel this way." : "Pick up to two."}
+      title={simple ? (beginner ? "What’s stopping you?" : "What’s hardest to learn?") : beginner ? "What\u2019s held you back from starting?" : "What\u2019s been hardest about learning so far?"}
+      subtitle={simple ? (beginner ? "What’s stopping you?" : "What’s hardest to learn?") : beginner ? "Pick up to two. Lots of people feel this way." : "Pick up to two."}
       progress={progress}
       onBack={back}
     >
@@ -190,7 +231,7 @@ export function LearningPainStep({ state, update, next, back, progress, track }:
                 testId={`hesitation-${option.key}`}
                 selected={hesitations.includes(option.key)}
                 onSelect={() => toggleHesitation(option.key)}
-                title={option.label}
+                title={simple ? shortAnswers[option.key] ?? option.label : option.label}
               />
             ))
           : LEARNING_PAIN_OPTIONS.map((option) => (
@@ -200,7 +241,7 @@ export function LearningPainStep({ state, update, next, back, progress, track }:
                 testId={`learning-pain-${option.key}`}
                 selected={keys.includes(option.key)}
                 onSelect={() => toggleLearning(option.key)}
-                title={option.label}
+                title={simple ? shortAnswers[option.key] ?? option.label : option.label}
               />
             ))}
       </div>

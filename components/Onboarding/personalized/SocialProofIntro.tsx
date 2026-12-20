@@ -5,30 +5,14 @@ import { usePassage } from "./Passage";
 import { reassurance } from "./Together";
 import { useEffect, useMemo, useRef } from "react";
 import styles from "./SocialProofIntro.module.css";
-import { Star } from "lucide-react";
+import { Stars } from "../Stars";
 import type { OnboardingAnswers } from "@/lib/onboarding/personalized/flow";
 import { matchReviews, RATING_NOTE, reviewsTitle, SITE_RATING } from "@/lib/onboarding/personalized/socialProof";
 import { CARD_BORDER, FONT_DISPLAY, GREEN, MUTED, NAVY, PrimaryButton, StepFrame, usePrefersReducedMotion } from "./ui";
 
-const STAR_COLOR = "#F5A524";
 const LEAF_COLOR = "#A9BCCB";
 /** Desktop cards step up from left to right. */
 const STAGGER = ["md:mt-8", "md:mt-4", "md:mt-0"];
-
-function Stars({ rating, size = 22 }: { rating: number; size?: number }) {
-  const row = (filled: boolean) =>
-    Array.from({ length: 5 }, (_, index) => (
-      <Star key={index} size={size} strokeWidth={1.6} color={STAR_COLOR} fill={filled ? STAR_COLOR : "none"} className="shrink-0" />
-    ));
-  return (
-    <span className="relative inline-flex" aria-hidden>
-      <span className="flex gap-0.5">{row(false)}</span>
-      <span className="absolute inset-y-0 left-0 flex gap-0.5 overflow-hidden" style={{ width: `${(rating / 5) * 100}%` }}>
-        {row(true)}
-      </span>
-    </span>
-  );
-}
 
 const LEAVES: Array<[number, number, number]> = [
   [12.5, 40, -55],

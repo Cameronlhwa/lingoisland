@@ -24,10 +24,23 @@ export function graphicsPreview(
     "work",
   );
   state.events = {};
-  if (step === "learning_pain") state.answers.learningPain = { keys: [], hesitations: [] };
-  if (step === "learning_pain" || step === "reviews") {
-    state.answers.availability = {minutes:null, days:null, session:null};
+  // A direct jump should seed only earlier answers so advancing doesn't skip questions.
+  const steps = stepsFor(state.answers, true);
+  const remaining = new Set(steps.slice(steps.indexOf(step)));
+  const blank = initialState(new Date(), "test").answers;
+  const answers = state.answers;
+  if (remaining.has("interests")) answers.interests = blank.interests;
+  if (remaining.has("level")) answers.level = blank.level;
+  if (remaining.has("vocab_basic")) answers.vocabBasic = blank.vocabBasic;
+  if (remaining.has("vocab_advanced")) {
+    answers.vocabAdvanced = blank.vocabAdvanced;
+    answers.estimatedLevel = null;
   }
+  if (remaining.has("experience")) answers.experience = blank.experience;
+  if (remaining.has("using_pain")) answers.usingPain = blank.usingPain;
+  if (remaining.has("timing")) answers.usingPain.timing = null;
+  if (remaining.has("learning_pain")) answers.learningPain = blank.learningPain;
+  if (remaining.has("availability")) answers.availability = blank.availability;
   for (const id of stepsFor(state.answers, true)) {
     if (id === step) break;
     state.events[id] = { completed_at: state.updatedAt };
